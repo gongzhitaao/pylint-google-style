@@ -3,18 +3,35 @@
 `packages/gpyguide-review` is an agent code reviewer for the
 [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
 It reviews the Python lines a change touches: pylint with this repo's plugin
-decides the mechanical rules, and one Claude call per changed file judges the
+decides the mechanical rules, and one LLM call per changed file judges the
 soft ones.  Every finding cites a rule id from the catalog.
 
 Install (from a checkout): `uv sync`, then `uv run gpyguide-review ...`.
 
-Environment:
+The LLM is reached through [LiteLLM](https://docs.litellm.ai/docs/providers),
+so any provider works: pick it with a model string, give its credentials in
+the provider's usual environment variables.
 
-| Variable             | Meaning                                                   |
-|----------------------|-----------------------------------------------------------|
-| `ANTHROPIC_API_KEY`  | Key for the LLM layer; unset = mechanical rules only      |
-| `ANTHROPIC_BASE_URL` | Optional, e.g. a LiteLLM proxy that speaks Anthropic API  |
-| `GPYGUIDE_MODEL`     | Model name (default `claude-sonnet-5-5`); `--model` wins  |
+| Setting                        | Meaning                                                 |
+|--------------------------------|---------------------------------------------------------|
+| `--model` / `GPYGUIDE_MODEL`   | LiteLLM model (default `anthropic/claude-sonnet-5-5`)   |
+| `--api-base` / `--api-key`     | Optional endpoint and key overrides                     |
+| provider variables             | e.g. `ANTHROPIC_API_KEY` for `anthropic/...`, `VERTEXAI_PROJECT` and `VERTEXAI_LOCATION` for `vertex_ai/...`, `OPENAI_API_KEY` for `openai/...` |
+
+When the model's credentials are missing, the LLM layer is skipped with a
+note on stderr and only the mechanical rules run.
+
+Through a LiteLLM proxy, prefix the proxy's model name with `litellm_proxy/`:
+
+```
+export LITELLM_PROXY_API_BASE=https://litellm.example.com
+export LITELLM_PROXY_API_KEY="<your-proxy-key>"
+GPYGUIDE_MODEL=litellm_proxy/vertex_ai/claude-sonnet-4-6 gpyguide-review
+```
+
+The judge answers through a forced tool call, which every provider with tool
+calling supports, and marks the system prompt (instructions plus rules) for
+prompt caching where the provider supports it.
 
 Usage:
 
