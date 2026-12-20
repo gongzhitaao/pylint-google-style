@@ -59,4 +59,8 @@ def test_scores_soft_rules(fake_llm):
     assert record["rules"]["PYG-3.18-function-length"]["precision"] == 1.0
     why = record["rules"]["PYG-3.8.3-why"]
     assert (why["tp"], why["fp"], why["fn"]) == (1, 2, 0)
+    assert why["fp_cases"] == [
+        "PYG-3.18-function-length:good",
+        "PYG-3.8.3-why:good",
+    ]
     assert "PYG-3.18-function-length" in evaluate.render(record)
