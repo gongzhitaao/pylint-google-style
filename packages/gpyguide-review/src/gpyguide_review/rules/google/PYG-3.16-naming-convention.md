@@ -11,9 +11,13 @@ Statement: follow the naming conventions: module_name, ClassName,
 function_name, CONSTANT_NAME, local_var_name.
 
 Bad:
+    """Example code for one style rule."""
+
     class http_client:
-        """Sends HTTP requests."""
+        """A client that sends HTTP requests."""
 
 Good:
+    """Example code for one style rule."""
+
     class HTTPClient:
-        """Sends HTTP requests."""
+        """A client that sends HTTP requests."""

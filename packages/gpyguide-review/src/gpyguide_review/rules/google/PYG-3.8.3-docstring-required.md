@@ -11,10 +11,14 @@ Statement: a function must have a docstring if it is part of the public API,
 is of nontrivial size, or has non-obvious logic.
 
 Bad:
-    def area(width, height):
+    """Example code for one style rule."""
+
+    def area(width: float, height: float) -> float:
         return width * height
 
 Good:
-    def area(width, height):
+    """Example code for one style rule."""
+
+    def area(width: float, height: float) -> float:
         """Returns the area of a width x height rectangle."""
         return width * height

@@ -10,8 +10,68 @@ from collections.abc import Sequence
 
 from gpyguide_review import types
 
-PLUGINS = (
-    "pylint_google_style.import_module,pylint_google_style.relative_import"
+_PLUGIN_MODULES = (
+    "accessor",
+    "blank_lines",
+    "class_docstring",
+    "comment",
+    "comprehension",
+    "conditional_expression",
+    "decorator",
+    "default_iterator",
+    "docstring",
+    "exception_name",
+    "implicit_false",
+    "import_format",
+    "import_module",
+    "lambda_function",
+    "line_continuation",
+    "main_guard",
+    "naming",
+    "nested_function",
+    "relative_import",
+    "resource",
+    "shebang",
+    "string_format",
+    "type_alias",
+    "type_annotation",
+    "whitespace",
+)
+PLUGINS = ",".join(
+    [f"pylint_google_style.{m}" for m in _PLUGIN_MODULES]
+    + [f"pylint.extensions.{m}" for m in ("docparams", "docstyle", "typing")]
+)
+
+# Settings from Google's pylintrc (https://google.github.io/styleguide/pylintrc)
+# that the mapped messages depend on; they override the project's pylintrc.
+GOOGLE_OPTIONS = (
+    "--max-line-length=80",
+    r"--ignore-long-lines=(?x)(^\s*(\#\ )?<?https?://\S+>?$|"
+    r"^\s*(from\s+\S+\s+)?import\s+.+$)",
+    "--single-line-if-stmt=y",
+    "--check-quote-consistency=y",
+    "--good-names=main,_",
+    r"--dummy-variables-rgx=^\*{0,2}(_$|unused_|dummy_)",
+    "--logging-modules=logging,absl.logging",
+    "--default-docstring-type=google",
+    "--no-docstring-rgx=(_.*|main|test.*|.*test|.*Test)$",
+    r"--function-rgx=^(?:(?P<exempt>setUp|tearDown|setUpModule|"
+    r"tearDownModule)|(?P<camel_case>_?[A-Z][a-zA-Z0-9]*)|"
+    r"(?P<snake_case>_?[a-z][a-z0-9_]*))$",
+    r"--variable-rgx=^[a-z][a-z0-9_]*$",
+    r"--const-rgx=^(_?[A-Z][A-Z0-9_]*|__[a-z0-9_]+__|_?[a-z][a-z0-9_]*)$",
+    r"--attr-rgx=^_{0,2}[a-z][a-z0-9_]*$",
+    r"--argument-rgx=^[a-z][a-z0-9_]*$",
+    r"--class-attribute-rgx=^(_?[A-Z][A-Z0-9_]*|__[a-z0-9_]+__|"
+    r"_?[a-z][a-z0-9_]*)$",
+    r"--inlinevar-rgx=^[a-z][a-z0-9_]*$",
+    r"--class-rgx=^_?[A-Z][a-zA-Z0-9]*$",
+    r"--module-rgx=^(_?[a-z][a-z0-9_]*|__init__)$",
+    r"--method-rgx=(?x)^(?:(?P<exempt>_[a-z0-9_]+__|runTest|setUp|tearDown|"
+    r"setUpTestCase|tearDownTestCase|setupSelf|tearDownClass|setUpClass|"
+    r"(test|assert)_*[A-Z0-9][a-zA-Z0-9_]*|next)|"
+    r"(?P<camel_case>_{0,2}[A-Z][a-zA-Z0-9_]*)|"
+    r"(?P<snake_case>_{0,2}[a-z][a-z0-9_]*))$",
 )
 
 
@@ -44,6 +104,7 @@ def check(
             "--disable=all",
             "--enable=" + ",".join(sorted(by_msg)),
             f"--load-plugins={PLUGINS}",
+            *GOOGLE_OPTIONS,
             "--output-format=json2",
             "--persistent=no",
             *paths,

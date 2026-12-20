@@ -11,7 +11,21 @@ Statement: do not use relative names in imports; import every module by its
 full package name, even in the same package.
 
 Bad:
+    """Example code for one style rule."""
+
     from . import sibling
 
+
+    def greeting() -> str:
+        """Returns the greeting of the sibling module."""
+        return sibling.GREETING
+
 Good:
+    """Example code for one style rule."""
+
     from mypackage import sibling
+
+
+    def greeting() -> str:
+        """Returns the greeting of the sibling module."""
+        return sibling.GREETING

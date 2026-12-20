@@ -10,17 +10,21 @@ status: experimental
 Statement: comments explain tricky or non-obvious code; they never describe
 what the code plainly does.
 
-Question: does the comment tell a reader who knows Python something the
-code itself does not?
+Question: does the comment tell a reader who knows Python something the code
+itself does not?
 
 Bad:
-    def is_power_of_two(i):
-        """Returns whether i is a power of two."""
-        # Check if i and i minus one is zero.
-        return i & (i - 1) == 0
+    """Example code for one style rule."""
+
+    def is_power_of_two(number: int) -> bool:
+        """Returns whether number is a power of two."""
+        # Check if number and number minus one is zero.
+        return number & (number - 1) == 0
 
 Good:
-    def is_power_of_two(i):
-        """Returns whether i is a power of two."""
-        # A power of two has one set bit, which i - 1 clears.
-        return i & (i - 1) == 0
+    """Example code for one style rule."""
+
+    def is_power_of_two(number: int) -> bool:
+        """Returns whether number is a power of two."""
+        # A power of two has one set bit, which number - 1 clears.
+        return number & (number - 1) == 0

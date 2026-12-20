@@ -11,16 +11,20 @@ Statement: never use catch-all except: statements; catch the specific
 exceptions the code can handle.
 
 Bad:
-    def parse_port(text):
-        """Returns text as a port number, or 0."""
+    """Example code for one style rule."""
+
+    def parse_port(text: str) -> int:
+        """Returns text as a port number, or 0 if it is not a number."""
         try:
             return int(text)
         except:
             return 0
 
 Good:
-    def parse_port(text):
-        """Returns text as a port number, or 0."""
+    """Example code for one style rule."""
+
+    def parse_port(text: str) -> int:
+        """Returns text as a port number, or 0 if it is not a number."""
         try:
             return int(text)
         except ValueError:

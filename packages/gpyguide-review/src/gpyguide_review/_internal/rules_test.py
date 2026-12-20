@@ -36,14 +36,24 @@ def _write(directory: pathlib.Path, text: str, name: str = "p3.md") -> None:
     (directory / name).write_text(text)
 
 
-def test_catalog_has_six_mechanical_and_six_soft_rules():
+def test_catalog_covers_the_guide():
     catalog = gpyguide_review.load_rules()
     kinds = [r.kind for r in catalog]
-    assert kinds.count("mechanical") == kinds.count("soft") == 6
+    assert (kinds.count("mechanical"), kinds.count("soft")) == (69, 39)
     for rule in catalog:
         assert re.match(r"^PYG-\d+(\.\d+)*-[a-z-]+$", rule.id), rule.id
         assert rule.file.name == f"{rule.id}.md"
         assert rule.source.startswith("https://google.github.io/styleguide/")
+
+
+def test_each_message_id_maps_to_one_rule():
+    msg_ids = [
+        m
+        for r in gpyguide_review.load_rules()
+        if r.kind == "mechanical"
+        for m in r.check
+    ]
+    assert len(msg_ids) == len(set(msg_ids))
 
 
 def test_mechanical_checks_are_real_pylint_message_ids():

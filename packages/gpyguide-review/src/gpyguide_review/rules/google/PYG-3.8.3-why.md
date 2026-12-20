@@ -14,7 +14,9 @@ Question: could a reader learn something from the docstring that the
 signature and body do not already say?
 
 Bad:
-    def fetch(url, retries):
+    """Example code for one style rule."""
+
+    def fetch(url: str, retries: int) -> bytes:
         """Loops retries times, calls get on url, returns the result."""
         for _ in range(retries):
             try:
@@ -24,7 +26,9 @@ Bad:
         return get(url)
 
 Good:
-    def fetch(url, retries):
+    """Example code for one style rule."""
+
+    def fetch(url: str, retries: int) -> bytes:
         """Fetches url, retrying transient errors; get is idempotent."""
         for _ in range(retries):
             try:

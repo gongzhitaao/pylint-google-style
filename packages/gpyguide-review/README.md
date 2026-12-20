@@ -45,6 +45,15 @@ gpyguide-review --strict            # exit 1 on findings (default: always 0)
 gpyguide-review eval [--rules ID..] # precision / recall on rule examples
 ```
 
+[RULES.md](RULES.md) maps every rule of the guide's sections 2 and 3 to a
+check: a pylint message (core, the docparams, docstyle and typing
+extensions, or this repo's plugin) for the mechanical rules, the LLM for the
+soft ones, and a reason for the few items that are not checked.  The
+mechanical layer runs pylint with the settings of Google's
+[pylintrc](https://google.github.io/styleguide/pylintrc) that those messages
+depend on (80 columns, naming regexes, quote consistency, Google docstrings);
+they override the project's pylintrc for the review.
+
 Rules: one markdown file per rule in
 `src/gpyguide_review/rules/google/` (in this package), YAML front matter
 (`id`, `source`, `kind: mechanical|soft`, `check: <pylint msg id>|llm`,
