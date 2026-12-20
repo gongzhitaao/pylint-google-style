@@ -37,7 +37,7 @@ class ImportModuleCheckerTest:
     def test_flags_function_import_basename(
         self, tmp_path: pathlib.Path
     ) -> None:
-        """Should flag: from os.path import basename (basename is a function)."""
+        """Should flag: from os.path import basename (a function)."""
         f = tmp_path / "example.py"
         f.write_text("from os.path import basename\n")
         msgs = _run_pylint(str(f))
@@ -63,7 +63,7 @@ class ImportModuleCheckerTest:
         assert msgs[0].symbol == "import-symbol-not-module"
 
     def test_flags_real_function_import(self, tmp_path: pathlib.Path) -> None:
-        """Should flag: from os.path import join (join is a function, not a module)."""
+        """Should flag: from os.path import join (a function, not a module)."""
         f = tmp_path / "example.py"
         f.write_text("from os.path import join\n")
         msgs = _run_pylint(str(f))
@@ -78,7 +78,7 @@ class ImportModuleCheckerTest:
         assert len(msgs) == 0
 
     def test_allows_typing_imports(self, tmp_path: pathlib.Path) -> None:
-        """Should allow: from typing import Optional (exempt per Google style)."""
+        """Should allow: from typing import Optional (exempt)."""
         f = tmp_path / "example.py"
         f.write_text("from typing import Optional\n")
         msgs = _run_pylint(str(f))
@@ -131,7 +131,7 @@ class ImportModuleCheckerTest:
     def test_flags_single_level_symbol_import(
         self, tmp_path: pathlib.Path
     ) -> None:
-        """Should flag: from dataclasses import dataclass (single-level symbol)."""
+        """Should flag: from dataclasses import dataclass (one-level symbol)."""
         f = tmp_path / "example.py"
         f.write_text("from dataclasses import dataclass\n")
         msgs = _run_pylint(str(f))
@@ -165,14 +165,14 @@ class ImportModuleCheckerTest:
     def test_allows_module_import_via_importlib_fallback(
         self, tmp_path: pathlib.Path
     ) -> None:
-        """Should allow: from hydra.core import config_store (importlib fallback)."""
+        """Should allow: from hydra.core import config_store (importlib)."""
         f = tmp_path / "example.py"
         f.write_text("from hydra.core import config_store\n")
         msgs = _run_pylint(str(f))
         assert len(msgs) == 0
 
     def test_warns_unresolvable_parent(self, tmp_path: pathlib.Path) -> None:
-        """Should warn when parent package is not installed (cannot determine)."""
+        """Should warn when the parent package is not installed."""
         f = tmp_path / "example.py"
         f.write_text("from notinstalled.pkg import SomeName\n")
         msgs = _run_pylint(str(f))

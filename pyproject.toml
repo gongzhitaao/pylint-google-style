@@ -40,7 +40,7 @@ requires = ["uv_build>=0.7.14,<0.8"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-testpaths = ["src"]
+testpaths = ["src", "packages/gpyguide-review/src"]
 python_files = "*_test.py"
 python_classes = "*Test"
 
@@ -50,10 +50,20 @@ dev = [
     "ruff>=0.11.0",
     "pre-commit>=4.0.0",
     "pytest-cov>=7.1.0",
+    "gpyguide-review",
 ]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+gpyguide-review = { workspace = true }
 
 [tool.ruff]
 line-length = 80
 
 [tool.ruff.lint]
 select = ["PL"]
+
+[tool.ruff.lint.per-file-ignores]
+"*_test.py" = ["PLR2004"]
