@@ -66,7 +66,7 @@ class ParallelRunnerTest:
     def test_no_duplicate_messages_with_parallel_jobs(
         self, tmp_path: pathlib.Path
     ) -> None:
-        """Each message should be emitted once under ``-j 2``, as with ``-j 1``."""
+        """Each message is emitted once under ``-j 2``, as with ``-j 1``."""
         _make_package(tmp_path)
 
         serial = _run_pylint(tmp_path, jobs=1)
