@@ -173,6 +173,25 @@ The repo is a uv workspace.  `packages/gpyguide-review` holds an agent code
 reviewer for the style guide; see its
 [README](packages/gpyguide-review/README.md).
 
+### Changelog
+
+[`CHANGELOG.md`](CHANGELOG.md) is assembled by
+[towncrier](https://towncrier.readthedocs.io/); never edit it by hand.  A PR
+that changes the published package (non-test code under
+`src/pylint_google_style/`, or the runtime requirements in `[project]`) adds
+one fragment per change to `changelog.d/`, named `<PR>.<type>.md`:
+
+```bash
+uv run towncrier create 12.fixed.md --content "Describe the change for users."
+```
+
+The types follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
+`added`, `changed`, `deprecated`, `removed`, `fixed`, `security`.  Without a
+PR number yet, use `+<anything>.<type>.md`.  The `Changelog` check fails a PR
+that changes the package without a fragment; label it `no-changelog` to skip
+the check.  At release, `uv run towncrier build --version X.Y.Z` writes the
+`CHANGELOG.md` section and deletes the fragments.
+
 ## License
 
 [MIT](LICENSE) © Zhitao Gong
