@@ -1,0 +1,16 @@
+[project]
+name = "gpyguide-review"
+version = "0.1.0"
+description = "Agent code reviewer for the Google Python Style Guide"
+requires-python = ">=3.11"
+dependencies = [
+    "pylint-google-style",
+    "pyyaml>=6.0",
+]
+
+[tool.uv.sources]
+pylint-google-style = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.7.14,<0.8"]
+build-backend = "uv_build"
