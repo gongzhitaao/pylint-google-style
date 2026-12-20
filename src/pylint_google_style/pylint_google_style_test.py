@@ -16,6 +16,8 @@ import pathlib
 import subprocess
 import sys
 
+from pylint import lint
+
 _PLUGINS = (
     "pylint_google_style.import_module,pylint_google_style.relative_import"
 )
@@ -83,3 +85,28 @@ class ParallelRunnerTest:
         # The parallel runner reports exactly the same messages as the serial
         # runner.
         assert sorted(parallel) == sorted(serial)
+
+
+def test_every_plugin_registers_once_next_to_pylint_extensions() -> None:
+    """All plugins load together, twice, without duplicate checkers."""
+    modules = sorted(
+        path.stem
+        for path in pathlib.Path(__file__).parent.glob("*.py")
+        if not path.stem.startswith("_")
+        and not path.stem.endswith("_test")
+        and path.stem != "conftest"
+    )
+    names = [f"pylint_google_style.{m}" for m in modules]
+    extensions = [
+        f"pylint.extensions.{m}" for m in ("docparams", "docstyle", "typing")
+    ]
+    linter = lint.PyLinter()
+    linter.load_default_plugins()
+    linter.load_plugin_modules(extensions + names)
+    linter.load_plugin_modules(names, force=True)
+    classes = [
+        type(c)
+        for c in linter.get_checkers()
+        if type(c).__module__.startswith("pylint_google_style.")
+    ]
+    assert len(classes) == len(set(classes)) >= len(modules)
