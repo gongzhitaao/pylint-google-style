@@ -6,10 +6,10 @@ import dataclasses
 import json
 from collections.abc import Sequence
 
-import gpyguide_review
+from gpyguide_review import types
 
 
-def render(findings: Sequence[gpyguide_review.Finding]) -> str:
+def render(findings: Sequence[types.Finding]) -> str:
     """Formats findings as a JSON list of objects.
 
     Args:

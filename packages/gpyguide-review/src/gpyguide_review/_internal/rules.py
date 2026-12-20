@@ -5,10 +5,11 @@ from __future__ import annotations
 import pathlib
 import re
 import textwrap
+from collections.abc import Sequence
 
 import yaml
 
-import gpyguide_review
+from gpyguide_review import types
 
 GOOGLE_DIR = pathlib.Path(__file__).parent.parent / "rules" / "google"
 
@@ -23,24 +24,26 @@ _ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9.]*(-[A-Za-z0-9.]+)*$")
 
 
 def load(
-    rules_dir: str | pathlib.Path | None, disabled: tuple[str, ...] | list[str]
-) -> list[gpyguide_review.Rule]:
-    """Loads Google rules plus overlay rules, minus disabled ids.
+    rules_dir: str | pathlib.Path | None = None,
+    disabled: Sequence[str] = (),
+) -> list[types.Rule]:
+    """Loads the Google rules plus an optional project overlay.
 
     Args:
-        rules_dir: Overlay directory, or None.
+        rules_dir: Directory of overlay rule files, same schema.
         disabled: Rule ids to drop.
 
     Returns:
-        Rules sorted by id.
+        The rules sorted by id.
 
     Raises:
-        ValueError: On a malformed file, duplicate id or unknown disabled id.
+        ValueError: A rule file is malformed, an id is duplicated or a
+            disabled id is unknown.
     """
     files = sorted(GOOGLE_DIR.glob("*.md"))
     if rules_dir is not None:
         files += sorted(pathlib.Path(rules_dir).glob("*.md"))
-    by_id: dict[str, gpyguide_review.Rule] = {}
+    by_id: dict[str, types.Rule] = {}
     for file in files:
         rule = parse(file)
         if rule.id in by_id:
@@ -55,7 +58,7 @@ def load(
     return [by_id[i] for i in sorted(by_id.keys() - set(disabled))]
 
 
-def parse(file: pathlib.Path) -> gpyguide_review.Rule:
+def parse(file: pathlib.Path) -> types.Rule:
     """Parses one rule file.
 
     Args:
@@ -73,7 +76,7 @@ def parse(file: pathlib.Path) -> gpyguide_review.Rule:
         raise ValueError(f"{file}: {e}") from None
 
 
-def _parse(text: str, file: pathlib.Path) -> gpyguide_review.Rule:
+def _parse(text: str, file: pathlib.Path) -> types.Rule:
     """Validates front matter and body; errors name the offending field."""
     meta, body = _split_front_matter(text)
     missing = [k for k in _REQUIRED if k not in meta]
@@ -100,7 +103,7 @@ def _parse(text: str, file: pathlib.Path) -> gpyguide_review.Rule:
     empty = [s for s in needed if not sections.get(s)]
     if empty:
         raise ValueError(f"missing body sections {empty}")
-    return gpyguide_review.Rule(
+    return types.Rule(
         id=meta["id"],
         source=str(meta["source"]),
         kind=meta["kind"],

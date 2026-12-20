@@ -8,7 +8,7 @@ import io
 import tokenize
 from collections.abc import Iterable, Sequence
 
-import gpyguide_review
+from gpyguide_review import types
 
 _NODE_KINDS = (
     ((ast.FunctionDef, ast.AsyncFunctionDef), "function"),
@@ -37,8 +37,8 @@ def touched_kinds(source: str, lines: Iterable[int]) -> frozenset[str]:
         return ALL_KINDS
     kinds = {"module"}
     for node in ast.walk(tree):
-        for types, kind in _NODE_KINDS:
-            if isinstance(node, types) and lines.intersection(
+        for node_types, kind in _NODE_KINDS:
+            if isinstance(node, node_types) and lines.intersection(
                 range(node.lineno, node.end_lineno + 1)
             ):
                 kinds.add(kind)
@@ -48,8 +48,8 @@ def touched_kinds(source: str, lines: Iterable[int]) -> frozenset[str]:
 
 
 def soft_rules(
-    rules: Sequence[gpyguide_review.Rule], path: str, kinds: frozenset[str]
-) -> list[gpyguide_review.Rule]:
+    rules: Sequence[types.Rule], path: str, kinds: frozenset[str]
+) -> list[types.Rule]:
     """Returns the live soft rules that apply to a changed file.
 
     Args:

@@ -10,7 +10,7 @@ import tempfile
 import time
 from collections.abc import Sequence
 
-import gpyguide_review
+from gpyguide_review import types
 from gpyguide_review._internal import diff, judge, pipeline
 
 
@@ -23,7 +23,7 @@ class Case:
     code: str
 
 
-def cases(rules: Sequence[gpyguide_review.Rule]) -> list[Case]:
+def cases(rules: Sequence[types.Rule]) -> list[Case]:
     """Builds a bad and a good case per rule.
 
     Args:

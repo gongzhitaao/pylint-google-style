@@ -8,7 +8,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 
-import gpyguide_review
+from gpyguide_review import types
 
 PLUGINS = (
     "pylint_google_style.import_module,pylint_google_style.relative_import"
@@ -18,8 +18,8 @@ PLUGINS = (
 def check(
     root: pathlib.Path,
     paths: Sequence[str],
-    rules: Sequence[gpyguide_review.Rule],
-) -> list[gpyguide_review.Finding]:
+    rules: Sequence[types.Rule],
+) -> list[types.Finding]:
     """Runs the mechanical rules on files.
 
     Args:
@@ -63,8 +63,8 @@ def check(
 
 
 def to_finding(
-    msg: dict, rule: gpyguide_review.Rule, root: pathlib.Path
-) -> gpyguide_review.Finding:
+    msg: dict, rule: types.Rule, root: pathlib.Path
+) -> types.Finding:
     """Converts one pylint json2 message to a finding.
 
     Args:
@@ -82,7 +82,7 @@ def to_finding(
     )
     if path.is_absolute():
         path = path.relative_to(root)
-    return gpyguide_review.Finding(
+    return types.Finding(
         rule_id=rule.id,
         path=str(path),
         line=msg["line"],

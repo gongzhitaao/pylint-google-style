@@ -51,7 +51,7 @@ def _run(
             else evaluate.render(record)
         )
         return 0
-    findings = pipeline.review(opts)
+    findings = pipeline.run(opts)
     renderer = render_json if args.format == "json" else render_text
     print(renderer.render(findings))
     return 1 if args.strict and findings else 0

@@ -11,7 +11,7 @@ from typing import Any
 
 import anthropic
 
-import gpyguide_review
+from gpyguide_review import types
 from gpyguide_review._internal import diff
 
 INSTRUCTIONS = """\
@@ -75,7 +75,7 @@ class JudgeError(Exception):
     """The model returned no usable answer."""
 
 
-def system_prompt(rules: Sequence[gpyguide_review.Rule]) -> str:
+def system_prompt(rules: Sequence[types.Rule]) -> str:
     """Renders the instructions plus every soft rule, a stable prefix.
 
     Args:
@@ -127,8 +127,8 @@ def judge(  # noqa: PLR0913, PLR0917
     system: str,
     file: diff.FileDiff,
     source: str,
-    rules: Sequence[gpyguide_review.Rule],
-) -> tuple[list[gpyguide_review.Finding], collections.Counter]:
+    rules: Sequence[types.Rule],
+) -> tuple[list[types.Finding], collections.Counter]:
     """Makes one LLM call for one file.
 
     Args:
@@ -190,8 +190,8 @@ def judge(  # noqa: PLR0913, PLR0917
 
 
 def parse(
-    answer: Any, path: str, rules: Sequence[gpyguide_review.Rule]
-) -> list[gpyguide_review.Finding]:
+    answer: Any, path: str, rules: Sequence[types.Rule]
+) -> list[types.Finding]:
     """Reads the model's tool input, dropping items that cite other rules.
 
     Args:
@@ -209,7 +209,7 @@ def parse(
     try:
         items = answer["findings"]
         return [
-            gpyguide_review.Finding(
+            types.Finding(
                 rule_id=item["rule_id"],
                 path=path,
                 line=int(item["line"]),
