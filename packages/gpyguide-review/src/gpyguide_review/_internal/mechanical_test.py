@@ -1,0 +1,39 @@
+"""Tests for running pylint and mapping messages to rule ids."""
+
+import pathlib
+
+import gpyguide_review
+from gpyguide_review._internal import mechanical
+
+
+def test_maps_messages_to_rule_ids(tmp_path):
+    (tmp_path / "a.py").write_text(
+        '"""A."""\nfrom os.path import join\n\n\ndef f(x=[]):\n'
+        "    return join(x)\n"
+    )
+    found = mechanical.check(tmp_path, ["a.py"], gpyguide_review.load_rules())
+    assert sorted((f.rule_id, f.line) for f in found) == [
+        ("PYG-2.12-mutable-default", 5),
+        ("PYG-2.2-import-modules", 2),
+        ("PYG-3.8.3-docstring-required", 5),
+    ]
+    assert all(f.url.startswith("https://") for f in found)
+
+
+def test_skips_without_files_or_mechanical_rules(tmp_path):
+    soft = [r for r in gpyguide_review.load_rules() if r.kind == "soft"]
+    assert mechanical.check(tmp_path, ["a.py"], soft) == []
+    assert mechanical.check(tmp_path, [], gpyguide_review.load_rules()) == []
+
+
+def test_to_finding_makes_paths_relative(tmp_path):
+    (rule,) = [r for r in gpyguide_review.load_rules() if "W0702" in r.check]
+    msg = {
+        "path": str(tmp_path / "pkg" / "a.py"),
+        "line": 3,
+        "message": "No exception type(s) specified",
+        "symbol": "bare-except",
+    }
+    finding = mechanical.to_finding(msg, rule, tmp_path)
+    assert pathlib.Path(finding.path) == pathlib.Path("pkg/a.py")
+    assert finding.message.endswith("(bare-except)")

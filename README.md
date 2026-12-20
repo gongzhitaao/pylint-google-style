@@ -100,6 +100,10 @@ uv run ruff check .                 # lint
 uv run ruff format --check .        # formatting
 ```
 
+The repo is a uv workspace.  `packages/gpyguide-review` holds an agent code
+reviewer for the style guide; see its
+[README](packages/gpyguide-review/README.md).
+
 ## License
 
 [MIT](LICENSE) © Zhitao Gong

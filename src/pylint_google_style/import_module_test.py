@@ -78,7 +78,7 @@ class ImportModuleCheckerTest:
         assert len(msgs) == 0
 
     def test_allows_typing_imports(self, tmp_path: pathlib.Path) -> None:
-        """Should allow: from typing import Optional (exempt by the guide)."""
+        """Should allow: from typing import Optional (exempt)."""
         f = tmp_path / "example.py"
         f.write_text("from typing import Optional\n")
         msgs = _run_pylint(str(f))
@@ -131,7 +131,7 @@ class ImportModuleCheckerTest:
     def test_flags_single_level_symbol_import(
         self, tmp_path: pathlib.Path
     ) -> None:
-        """Should flag: from dataclasses import dataclass (a symbol)."""
+        """Should flag: from dataclasses import dataclass (one-level symbol)."""
         f = tmp_path / "example.py"
         f.write_text("from dataclasses import dataclass\n")
         msgs = _run_pylint(str(f))
