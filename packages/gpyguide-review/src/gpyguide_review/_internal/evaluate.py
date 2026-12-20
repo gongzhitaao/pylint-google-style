@@ -43,7 +43,7 @@ def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict:
     """Reviews every case and scores each rule.
 
     Args:
-        opts: Review options; rules, client, model and min_confidence are
+        opts: Review options; rules, llm and min_confidence are
             used.  max_findings is not: a cap would hide findings.
         rule_ids: Only build cases for these rules (default: all live ones).
 
@@ -52,7 +52,7 @@ def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict:
         precision and recall.
     """
     live = [r for r in opts.rules if r.status != "retired"]
-    if opts.client is None:
+    if opts.llm is None:
         live = [r for r in live if r.kind == "mechanical"]
     if rule_ids:
         live = [r for r in live if r.id in rule_ids]
@@ -70,7 +70,7 @@ def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict:
         seconds = time.monotonic() - start
     flagged = {(f.path, f.rule_id) for f in found}
     return {
-        "model": opts.model if opts.client is not None else None,
+        "model": opts.llm.model if opts.llm is not None else None,
         "prompt_hash": judge.PROMPT_HASH,
         "rule_hashes": {r.id: _hash(r.file) for r in live},
         "cases": len(all_cases),

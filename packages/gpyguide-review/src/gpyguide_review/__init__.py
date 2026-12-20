@@ -8,6 +8,7 @@ from gpyguide_review import types
 from gpyguide_review._internal import pipeline, rules
 
 DEFAULT_MODEL = types.DEFAULT_MODEL
+LLM = types.LLM
 Rule = types.Rule
 Finding = types.Finding
 

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Agent code reviewer for the Google Python Style Guide"
 requires-python = ">=3.11"
 dependencies = [
-    "anthropic>=0.75.0",
+    "litellm>=1.80",
     "pylint-google-style",
     "pyyaml>=6.0",
 ]

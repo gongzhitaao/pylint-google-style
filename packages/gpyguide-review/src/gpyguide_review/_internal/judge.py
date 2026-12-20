@@ -9,7 +9,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-import anthropic
+import litellm
 
 from gpyguide_review import types
 from gpyguide_review._internal import diff
@@ -58,13 +58,18 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-# A forced tool call, not output_config structured outputs: some Anthropic
-# backends (e.g. Vertex AI under an org policy) reject the latter.
+# A forced tool call, not structured outputs (Anthropic output_config):
+# some backends (e.g. Vertex AI under an org policy) reject the latter.
 TOOL = {
-    "name": "report_findings",
-    "description": "Reports the rule violations found in the file.",
-    "input_schema": SCHEMA,
+    "type": "function",
+    "function": {
+        "name": "report_findings",
+        "description": "Reports the rule violations found in the file.",
+        "parameters": SCHEMA,
+    },
 }
+_TOOL_NAME = TOOL["function"]["name"]
+_API_ERRORS = tuple(litellm.exceptions.LITELLM_EXCEPTION_TYPES)
 
 PROMPT_HASH = hashlib.sha256(
     (INSTRUCTIONS + json.dumps(TOOL, sort_keys=True)).encode()
@@ -121,9 +126,8 @@ def user_prompt(
     return "\n\n".join(parts)
 
 
-def judge(  # noqa: PLR0913, PLR0917
-    client: Any,
-    model: str,
+def judge(
+    llm: types.LLM,
     system: str,
     file: diff.FileDiff,
     source: str,
@@ -132,8 +136,7 @@ def judge(  # noqa: PLR0913, PLR0917
     """Makes one LLM call for one file.
 
     Args:
-        client: An anthropic.Anthropic (or a fake with messages.create).
-        model: Model name.
+        llm: The model and its endpoint.
         system: Output of system_prompt(), identical across calls.
         file: The changed file.
         source: Full text of the file.
@@ -143,50 +146,67 @@ def judge(  # noqa: PLR0913, PLR0917
         The findings and the token usage.
 
     Raises:
-        JudgeError: The API call failed, or the model refused, ran out of
-            tokens or broke the schema.
+        JudgeError: The API call failed, or the model ran out of tokens,
+            skipped the tool call or broke the schema.
     """
     prompt = user_prompt(file, source, [r.id for r in rules])
+    completion = llm.completion or litellm.completion
     try:
-        response = client.messages.create(
-            model=model,
+        response = completion(
+            model=llm.model,
+            api_base=llm.api_base,
+            api_key=llm.api_key,
             max_tokens=16000,
-            system=[
-                {
-                    "type": "text",
-                    "text": system,
-                    "cache_control": {"type": "ephemeral"},
-                }
-            ],
             messages=[
+                {
+                    "role": "system",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": system,
+                            "cache_control": {"type": "ephemeral"},
+                        }
+                    ],
+                },
                 {"role": "user", "content": prompt},
             ],
             tools=[TOOL],
-            tool_choice={"type": "tool", "name": TOOL["name"]},
+            tool_choice={"type": "function", "function": {"name": _TOOL_NAME}},
         )
-    except anthropic.APIError as e:
+    except _API_ERRORS as e:
         raise JudgeError(f"{file.path}: API error: {e}") from None
-    usage = collections.Counter(
+    usage = _usage(response)
+    choice = response.choices[0]
+    if choice.finish_reason in {"length", "content_filter"}:
+        raise JudgeError(f"{file.path}: finish_reason {choice.finish_reason}")
+    calls = [
+        c
+        for c in choice.message.tool_calls or ()
+        if c.function.name == _TOOL_NAME
+    ]
+    if not calls:
+        raise JudgeError(f"{file.path}: no tool call")
+    try:
+        answer = json.loads(calls[0].function.arguments)
+    except (TypeError, ValueError) as e:
+        raise JudgeError(f"{file.path}: bad tool arguments: {e}") from None
+    return parse(answer, file.path, rules), usage
+
+
+def _usage(response: Any) -> collections.Counter:
+    """Token counts from a LiteLLM response; cache fields when reported."""
+    usage = getattr(response, "usage", None)
+    return collections.Counter(
         {
-            k: getattr(response.usage, k, 0) or 0
+            k: getattr(usage, k, 0) or 0
             for k in (
-                "input_tokens",
-                "output_tokens",
+                "prompt_tokens",
+                "completion_tokens",
                 "cache_creation_input_tokens",
                 "cache_read_input_tokens",
             )
         }
     )
-    if response.stop_reason != "tool_use":
-        raise JudgeError(f"{file.path}: stop_reason {response.stop_reason}")
-    answers = [
-        b.input
-        for b in response.content
-        if b.type == "tool_use" and b.name == TOOL["name"]
-    ]
-    if not answers:
-        raise JudgeError(f"{file.path}: no tool call")
-    return parse(answers[0], file.path, rules), usage
 
 
 def parse(

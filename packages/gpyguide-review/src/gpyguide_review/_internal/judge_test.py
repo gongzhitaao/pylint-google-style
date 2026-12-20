@@ -1,8 +1,8 @@
-"""Tests for the LLM judge, with a fake client."""
+"""Tests for the LLM judge, with a fake completion."""
 
 import types
 
-import anthropic
+import litellm
 import pytest
 
 import gpyguide_review
@@ -35,51 +35,63 @@ def test_user_prompt_has_ranges_file_and_diff():
     assert "<diff>" not in text
 
 
-def test_judge_calls_with_cache_and_forced_tool(fake_client):
-    client = fake_client(
+def _judge(completion):
+    llm = gpyguide_review.LLM(model="m", completion=completion)
+    return judge.judge(llm, "SYS", _FILE, _SOURCE, _soft())
+
+
+def test_judge_calls_with_cache_and_forced_tool(fake_llm):
+    llm = fake_llm(
         lambda _: [
             conftest.finding("PYG-3.8.3-why", 1),
             conftest.finding("PYG-2.4-bare-except", 2),
         ]
     )
-    found, usage = judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
+    found, usage = judge.judge(llm, "SYS", _FILE, _SOURCE, _soft())
     assert [(f.rule_id, f.line, f.path) for f in found] == [
         ("PYG-3.8.3-why", 1, "a.py")
     ]
     assert usage["cache_read_input_tokens"] == 50
-    (call,) = client.messages.calls
-    assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
-    assert call["tools"][0]["input_schema"] == judge.SCHEMA
-    assert call["tool_choice"] == {"type": "tool", "name": "report_findings"}
+    (call,) = llm.completion.calls
+    assert call["model"] == "m"
+    system = call["messages"][0]
+    assert system["role"] == "system"
+    assert system["content"][0]["cache_control"] == {"type": "ephemeral"}
+    assert call["tools"][0]["function"]["parameters"] == judge.SCHEMA
+    assert call["tool_choice"] == {
+        "type": "function",
+        "function": {"name": "report_findings"},
+    }
 
 
-def test_judge_raises_on_refusal(fake_client):
-    client = fake_client(lambda _: [])
-    response = client.messages.create(messages=[{"content": ""}])
-    response.stop_reason = "refusal"
-    client.messages.create = lambda **_: response
-    with pytest.raises(judge.JudgeError, match="refusal"):
-        judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
+@pytest.mark.parametrize("reason", ["length", "content_filter"])
+def test_judge_raises_on_bad_finish(reason):
+    with pytest.raises(judge.JudgeError, match=reason):
+        _judge(lambda **_: conftest.response("{}", reason))
 
 
-def test_judge_raises_without_tool_call(fake_client):
-    client = fake_client(lambda _: [])
-    response = client.messages.create(messages=[{"content": ""}])
-    response.content = [types.SimpleNamespace(type="text", text="{}")]
-    client.messages.create = lambda **_: response
+def test_judge_raises_without_tool_call():
+    response = conftest.response("{}", "stop")
+    response.choices[0].message.tool_calls = None
     with pytest.raises(judge.JudgeError, match="no tool call"):
-        judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
+        _judge(lambda **_: response)
+    with pytest.raises(judge.JudgeError, match="no tool call"):
+        _judge(lambda **_: conftest.response("{}", name="other"))
 
 
-def test_judge_wraps_api_errors(fake_client):
-    client = fake_client(lambda _: [])
+def test_judge_raises_on_bad_json():
+    with pytest.raises(judge.JudgeError, match="bad tool arguments"):
+        _judge(lambda **_: conftest.response("{not json"))
 
+
+def test_judge_wraps_api_errors():
     def fail(**_):
-        raise anthropic.APIError("feature not allowed", request=None, body=None)
+        raise litellm.exceptions.APIConnectionError(
+            "feature not allowed", llm_provider="p", model="m"
+        )
 
-    client.messages.create = fail
     with pytest.raises(judge.JudgeError, match="API error"):
-        judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
+        _judge(fail)
 
 
 @pytest.mark.parametrize("answer", ["text", {"x": []}, {"findings": [1]}])
@@ -88,10 +100,8 @@ def test_parse_rejects_bad_output(answer):
         judge.parse(answer, "a.py", _soft())
 
 
-def test_usage_tolerates_missing_fields(fake_client):
-    client = fake_client(lambda _: [])
-    response = client.messages.create(messages=[{"content": ""}])
-    response.usage = types.SimpleNamespace(input_tokens=5, output_tokens=1)
-    client.messages.create = lambda **_: response
-    _, usage = judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
-    assert usage["cache_read_input_tokens"] == 0
+def test_usage_tolerates_missing_fields():
+    response = conftest.response('{"findings": []}')
+    response.usage = types.SimpleNamespace(prompt_tokens=5)
+    _, usage = _judge(lambda **_: response)
+    assert (usage["prompt_tokens"], usage["cache_read_input_tokens"]) == (5, 0)

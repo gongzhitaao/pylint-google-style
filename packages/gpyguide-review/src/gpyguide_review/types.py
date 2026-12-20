@@ -6,8 +6,29 @@ importing the package's re-exports.
 
 import dataclasses
 import pathlib
+from collections.abc import Callable
+from typing import Any
 
-DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_MODEL = "anthropic/claude-sonnet-5-5"
+
+
+@dataclasses.dataclass(frozen=True)
+class LLM:
+    """The model that judges the soft rules, reached through LiteLLM.
+
+    Attributes:
+        model: A LiteLLM model string, e.g. anthropic/claude-sonnet-5-5,
+            vertex_ai/claude-sonnet-4-6 or litellm_proxy/<model>.
+        api_base: Endpoint override; None lets LiteLLM pick.
+        api_key: Key override; None lets LiteLLM read the provider's
+            usual environment variables.
+        completion: Stands in for litellm.completion, e.g. in tests.
+    """
+
+    model: str = DEFAULT_MODEL
+    api_base: str | None = None
+    api_key: str | None = dataclasses.field(default=None, repr=False)
+    completion: Callable[..., Any] | None = None
 
 
 @dataclasses.dataclass(frozen=True)

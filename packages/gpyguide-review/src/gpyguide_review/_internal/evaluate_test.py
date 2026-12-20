@@ -9,14 +9,13 @@ from gpyguide_review import conftest
 from gpyguide_review._internal import evaluate, pipeline
 
 
-def _opts(client):
+def _opts(llm):
     return pipeline.Options(
         base=None,
         staged=False,
         files=(),
         rules=tuple(gpyguide_review.load_rules()),
-        client=client,
-        model="m",
+        llm=llm,
         min_confidence=0.7,
         max_findings=20,
         repo=pathlib.Path("."),
@@ -40,7 +39,7 @@ def test_mechanical_rules_pass_their_own_examples():
         assert (score["precision"], score["recall"]) == (1.0, 1.0)
 
 
-def test_scores_soft_rules(fake_client):
+def test_scores_soft_rules(fake_llm):
     rules = gpyguide_review.load_rules()
     bad = {r.bad: r.id for r in rules}
 
@@ -49,11 +48,11 @@ def test_scores_soft_rules(fake_client):
         return [conftest.finding(bad.get(code, "PYG-3.8.3-why"), 1)]
 
     record = evaluate.run(
-        dataclasses.replace(_opts(fake_client(answer)), max_findings=1),
+        dataclasses.replace(_opts(fake_llm(answer)), max_findings=1),
         ["PYG-3.8.3-why", "PYG-3.18-function-length"],
     )
     assert record["model"] == "m"
-    assert record["usage"]["input_tokens"] == 400
+    assert record["usage"]["prompt_tokens"] == 400
     assert record["rules"]["PYG-3.18-function-length"]["precision"] == 1.0
     why = record["rules"]["PYG-3.8.3-why"]
     assert (why["tp"], why["fp"], why["fn"]) == (1, 2, 0)

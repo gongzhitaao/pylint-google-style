@@ -7,9 +7,6 @@ import dataclasses
 import logging
 import pathlib
 from collections.abc import Sequence
-from typing import Any
-
-import anthropic
 
 from gpyguide_review import types
 from gpyguide_review._internal import diff, judge, mechanical, rules, select
@@ -23,8 +20,7 @@ class Options:
     staged: bool
     files: tuple[str, ...]
     rules: tuple[types.Rule, ...]
-    client: Any
-    model: str
+    llm: types.LLM | None
     min_confidence: float
     max_findings: int
     repo: pathlib.Path
@@ -37,8 +33,7 @@ def review(  # noqa: PLR0913
     files: Sequence[str] = (),
     rules_dir: str | pathlib.Path | None = None,
     disabled: Sequence[str] = (),
-    client: anthropic.Anthropic | None = None,
-    model: str = types.DEFAULT_MODEL,
+    llm: types.LLM | None = None,
     min_confidence: float = 0.7,
     max_findings: int = 20,
     repo: str | pathlib.Path = ".",
@@ -52,9 +47,8 @@ def review(  # noqa: PLR0913
         files: Review these whole files instead of a diff.
         rules_dir: Directory of overlay rule files.
         disabled: Rule ids to drop.
-        client: Anthropic client for soft rules; None runs mechanical
+        llm: The model that judges soft rules; None runs mechanical
             rules only.
-        model: Model name for the soft rules.
         min_confidence: LLM findings below this are dropped.
         max_findings: Cap on LLM findings per run.
         repo: Path inside the git repo.
@@ -68,8 +62,7 @@ def review(  # noqa: PLR0913
             staged=staged,
             files=tuple(files),
             rules=tuple(rules.load(rules_dir, disabled)),
-            client=client,
-            model=model,
+            llm=llm,
             min_confidence=min_confidence,
             max_findings=max_findings,
             repo=pathlib.Path(repo),
@@ -109,7 +102,7 @@ def review_files(
     found = mechanical.check(root, list(lines), opts.rules)
     found = [f for f in found if f.line in lines.get(f.path, ())]
     usage = collections.Counter()
-    if opts.client is not None:
+    if opts.llm is not None:
         soft, usage = _judge_all(opts, root, files)
         found += _filter(opts, soft, found, lines)
     return sorted(found, key=lambda f: (f.path, f.line, f.rule_id)), usage
@@ -131,9 +124,7 @@ def _judge_all(
         if not matched:
             continue
         try:
-            more, used = judge.judge(
-                opts.client, opts.model, system, file, source, matched
-            )
+            more, used = judge.judge(opts.llm, system, file, source, matched)
         except judge.JudgeError as e:
             logging.warning("LLM review skipped: %s", e)
             usage["judge_errors"] += 1
