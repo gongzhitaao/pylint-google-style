@@ -7,10 +7,8 @@ import pathlib
 import sys
 import tomllib
 
-import litellm
-
 import gpyguide_review
-from gpyguide_review._internal import evaluate, pipeline
+from gpyguide_review._internal import evaluate, judge, pipeline
 from gpyguide_review._internal.render import json as render_json
 from gpyguide_review._internal.render import text as render_text
 
@@ -28,8 +26,6 @@ def main(argv: list[str] | None = None) -> int:
         The exit code.
     """
     argv = sys.argv[1:] if argv is None else argv
-    # LiteLLM prints a help banner to stdout on errors; stdout may be JSON.
-    litellm.suppress_debug_info = True
     is_eval = argv[:1] == ["eval"]
     args = _parser(is_eval).parse_args(argv[1:] if is_eval else argv)
     try:
@@ -114,7 +110,7 @@ def _llm(args: argparse.Namespace) -> gpyguide_review.LLM | None:
         or os.environ.get("GPYGUIDE_MODEL")
         or gpyguide_review.DEFAULT_MODEL
     )
-    missing = litellm.validate_environment(
+    missing = judge.litellm().validate_environment(
         model, api_key=args.api_key, api_base=args.api_base
     )["missing_keys"]
     # validate_environment checks nothing for LiteLLM's own proxy.

@@ -1,6 +1,8 @@
 """Tests for the command line."""
 
 import json
+import subprocess
+import sys
 
 import litellm
 import pytest
@@ -72,6 +74,21 @@ def test_llm_from_flags(monkeypatch, capsys):
     assert {(c["model"], c["api_base"], c["api_key"]) for c in fake.calls} == {
         ("litellm_proxy/m", "http://b", "k")
     }
+
+
+def test_no_llm_runs_never_import_litellm(repo):
+    """Importing litellm takes seconds; only the LLM layer may pay for it."""
+    (repo / "a.py").write_text('"""A."""\n')
+    code = (
+        "import sys\n"
+        "import gpyguide_review\n"
+        "from gpyguide_review import cli\n"
+        "assert 'litellm' not in sys.modules\n"
+        "cli.main(['--no-llm', '--files', 'a.py'])\n"
+        "cli.main(['eval', '--no-llm'])\n"
+        "assert 'litellm' not in sys.modules, 'litellm imported'\n"
+    )
+    subprocess.run([sys.executable, "-c", code], cwd=repo, check=True)
 
 
 def test_api_errors_keep_stdout_json(monkeypatch, capsys):

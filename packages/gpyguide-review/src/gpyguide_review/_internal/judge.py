@@ -9,8 +9,6 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-import litellm
-
 from gpyguide_review import types
 from gpyguide_review._internal import diff
 
@@ -69,11 +67,21 @@ TOOL = {
     },
 }
 _TOOL_NAME = TOOL["function"]["name"]
-_API_ERRORS = tuple(litellm.exceptions.LITELLM_EXCEPTION_TYPES)
 
 PROMPT_HASH = hashlib.sha256(
     (INSTRUCTIONS + json.dumps(TOOL, sort_keys=True)).encode()
 ).hexdigest()[:12]
+
+
+def litellm() -> Any:
+    """Imports and returns LiteLLM, with its stdout help banner off."""
+    # Deferred: importing litellm takes seconds; runs without the LLM skip it.
+    # pylint: disable-next=import-outside-toplevel
+    import litellm as module  # noqa: PLC0415
+
+    # LiteLLM prints a help banner to stdout on errors; stdout may be JSON.
+    module.suppress_debug_info = True
+    return module
 
 
 class JudgeError(Exception):
@@ -150,7 +158,8 @@ def judge(
             skipped the tool call or broke the schema.
     """
     prompt = user_prompt(file, source, [r.id for r in rules])
-    completion = llm.completion or litellm.completion
+    lib = litellm()
+    completion = llm.completion or lib.completion
     try:
         response = completion(
             model=llm.model,
@@ -173,7 +182,7 @@ def judge(
             tools=[TOOL],
             tool_choice={"type": "function", "function": {"name": _TOOL_NAME}},
         )
-    except _API_ERRORS as e:
+    except tuple(lib.exceptions.LITELLM_EXCEPTION_TYPES) as e:
         raise JudgeError(f"{file.path}: API error: {e}") from None
     usage = _usage(response)
     choice = response.choices[0]
