@@ -8,7 +8,11 @@ import dataclasses
 import pathlib
 from collections.abc import Sequence
 
-from gpyguide_review._internal import rules
+import anthropic
+
+from gpyguide_review._internal import pipeline, rules
+
+DEFAULT_MODEL = "claude-sonnet-5-5"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -62,3 +66,50 @@ def load_rules(
             disabled id is unknown.
     """
     return rules.load(rules_dir, disabled)
+
+
+def review(  # noqa: PLR0913
+    base: str | None = None,
+    *,
+    staged: bool = False,
+    files: Sequence[str] = (),
+    rules_dir: str | pathlib.Path | None = None,
+    disabled: Sequence[str] = (),
+    client: anthropic.Anthropic | None = None,
+    model: str = DEFAULT_MODEL,
+    min_confidence: float = 0.7,
+    max_findings: int = 20,
+    repo: str | pathlib.Path = ".",
+) -> list[Finding]:
+    """Reviews the changed Python lines of a git repo.
+
+    Args:
+        base: Ref to diff against (its merge base with HEAD).  None tries
+            origin/main, then origin/dev.
+        staged: Review the index instead of the working tree.
+        files: Review these whole files instead of a diff.
+        rules_dir: Directory of overlay rule files.
+        disabled: Rule ids to drop.
+        client: Anthropic client for soft rules; None runs mechanical
+            rules only.
+        model: Model name for the soft rules.
+        min_confidence: LLM findings below this are dropped.
+        max_findings: Cap on LLM findings per run.
+        repo: Path inside the git repo.
+
+    Returns:
+        Findings sorted by path and line.
+    """
+    return pipeline.review(
+        pipeline.Options(
+            base=base,
+            staged=staged,
+            files=tuple(files),
+            rules=tuple(load_rules(rules_dir, disabled)),
+            client=client,
+            model=model,
+            min_confidence=min_confidence,
+            max_findings=max_findings,
+            repo=pathlib.Path(repo),
+        )
+    )
