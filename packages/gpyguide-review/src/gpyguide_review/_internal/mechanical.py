@@ -12,7 +12,6 @@ from gpyguide_review import types
 
 _PLUGIN_MODULES = (
     "accessor",
-    "blank_lines",
     "class_docstring",
     "comment",
     "comprehension",
@@ -25,7 +24,6 @@ _PLUGIN_MODULES = (
     "import_format",
     "import_module",
     "lambda_function",
-    "line_continuation",
     "main_guard",
     "naming",
     "nested_function",
@@ -35,7 +33,6 @@ _PLUGIN_MODULES = (
     "string_format",
     "type_alias",
     "type_annotation",
-    "whitespace",
 )
 PLUGINS = ",".join(
     [f"pylint_google_style.{m}" for m in _PLUGIN_MODULES]

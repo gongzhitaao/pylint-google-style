@@ -39,7 +39,7 @@ def _write(directory: pathlib.Path, text: str, name: str = "p3.md") -> None:
 def test_catalog_covers_the_guide():
     catalog = gpyguide_review.load_rules()
     kinds = [r.kind for r in catalog]
-    assert (kinds.count("mechanical"), kinds.count("soft")) == (69, 39)
+    assert (kinds.count("mechanical"), kinds.count("soft")) == (61, 39)
     for rule in catalog:
         assert re.match(r"^PYG-\d+(\.\d+)*-[a-z-]+$", rule.id), rule.id
         assert rule.file.name == f"{rule.id}.md"
