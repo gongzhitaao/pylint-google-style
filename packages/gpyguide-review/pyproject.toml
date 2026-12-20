@@ -16,5 +16,5 @@ gpyguide-review = "gpyguide_review.cli:main"
 pylint-google-style = { workspace = true }
 
 [build-system]
-requires = ["uv_build>=0.7.14,<0.8"]
+requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
