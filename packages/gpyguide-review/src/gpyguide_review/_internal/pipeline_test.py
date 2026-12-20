@@ -77,6 +77,16 @@ def test_caps_llm_findings(tmp_path, fake_client):
     assert [f.line for f in found if f.rule_id == "PYG-3.8.3-why"] == [6]
 
 
+def test_counts_judge_errors(tmp_path, fake_client):
+    client = fake_client(lambda _: [])
+    response = client.messages.create(messages=[{"content": ""}])
+    response.stop_reason = "refusal"
+    client.messages.create = lambda **_: response
+    found, usage = _review(tmp_path, client)
+    assert [f.rule_id for f in found] == ["PYG-2.12-mutable-default"]
+    assert usage["judge_errors"] == 1
+
+
 def test_review_reads_git(repo, fake_client):
     (repo / "a.py").write_text('"""A."""\n\nX = 1\n\n\ndef f():\n    pass\n')
     client = fake_client(lambda _: [conftest.finding("PYG-3.8.3-why", 6)])

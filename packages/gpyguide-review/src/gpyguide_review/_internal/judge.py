@@ -9,6 +9,8 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+import anthropic
+
 import gpyguide_review
 from gpyguide_review._internal import diff
 
@@ -19,7 +21,8 @@ violations on changed lines.  Precision matters more than recall: when in
 doubt, report nothing.  Each finding names exactly one rule id from the
 list the user gives, the changed line it is on, the offending code
 (evidence), a one-sentence message, a concrete suggestion and your
-confidence between 0 and 1.
+confidence between 0 and 1.  Answer by calling the report_findings tool,
+with an empty list when nothing is clearly wrong.
 
 Rules:
 """
@@ -55,8 +58,16 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
+# A forced tool call, not output_config structured outputs: some Anthropic
+# backends (e.g. Vertex AI under an org policy) reject the latter.
+TOOL = {
+    "name": "report_findings",
+    "description": "Reports the rule violations found in the file.",
+    "input_schema": SCHEMA,
+}
+
 PROMPT_HASH = hashlib.sha256(
-    (INSTRUCTIONS + json.dumps(SCHEMA, sort_keys=True)).encode()
+    (INSTRUCTIONS + json.dumps(TOOL, sort_keys=True)).encode()
 ).hexdigest()[:12]
 
 
@@ -132,27 +143,29 @@ def judge(  # noqa: PLR0913, PLR0917
         The findings and the token usage.
 
     Raises:
-        JudgeError: The model refused, ran out of tokens or broke the
-            schema.
+        JudgeError: The API call failed, or the model refused, ran out of
+            tokens or broke the schema.
     """
-    response = client.messages.create(
-        model=model,
-        max_tokens=16000,
-        system=[
-            {
-                "type": "text",
-                "text": system,
-                "cache_control": {"type": "ephemeral"},
-            }
-        ],
-        messages=[
-            {
-                "role": "user",
-                "content": user_prompt(file, source, [r.id for r in rules]),
-            }
-        ],
-        output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
-    )
+    prompt = user_prompt(file, source, [r.id for r in rules])
+    try:
+        response = client.messages.create(
+            model=model,
+            max_tokens=16000,
+            system=[
+                {
+                    "type": "text",
+                    "text": system,
+                    "cache_control": {"type": "ephemeral"},
+                }
+            ],
+            messages=[
+                {"role": "user", "content": prompt},
+            ],
+            tools=[TOOL],
+            tool_choice={"type": "tool", "name": TOOL["name"]},
+        )
+    except anthropic.APIError as e:
+        raise JudgeError(f"{file.path}: API error: {e}") from None
     usage = collections.Counter(
         {
             k: getattr(response.usage, k, 0) or 0
@@ -164,19 +177,25 @@ def judge(  # noqa: PLR0913, PLR0917
             )
         }
     )
-    if response.stop_reason != "end_turn":
+    if response.stop_reason != "tool_use":
         raise JudgeError(f"{file.path}: stop_reason {response.stop_reason}")
-    text = "".join(b.text for b in response.content if b.type == "text")
-    return parse(text, file.path, rules), usage
+    answers = [
+        b.input
+        for b in response.content
+        if b.type == "tool_use" and b.name == TOOL["name"]
+    ]
+    if not answers:
+        raise JudgeError(f"{file.path}: no tool call")
+    return parse(answers[0], file.path, rules), usage
 
 
 def parse(
-    text: str, path: str, rules: Sequence[gpyguide_review.Rule]
+    answer: Any, path: str, rules: Sequence[gpyguide_review.Rule]
 ) -> list[gpyguide_review.Finding]:
-    """Parses the model's JSON answer, dropping items that cite other rules.
+    """Reads the model's tool input, dropping items that cite other rules.
 
     Args:
-        text: The JSON text.
+        answer: The report_findings tool input, decoded JSON.
         path: File path for the findings.
         rules: The selected rules.
 
@@ -184,11 +203,11 @@ def parse(
         The findings.
 
     Raises:
-        JudgeError: The text is not the expected JSON.
+        JudgeError: The answer does not match the schema.
     """
     by_id = {r.id: r for r in rules}
     try:
-        items = json.loads(text)["findings"]
+        items = answer["findings"]
         return [
             gpyguide_review.Finding(
                 rule_id=item["rule_id"],

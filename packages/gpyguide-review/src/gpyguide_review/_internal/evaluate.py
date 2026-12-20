@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import pathlib
+import sys
 import tempfile
 import time
 from collections.abc import Sequence
@@ -42,7 +43,8 @@ def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict:
     """Reviews every case and scores each rule.
 
     Args:
-        opts: Review options; rules, client, model and filters are used.
+        opts: Review options; rules, client, model and min_confidence are
+            used.  max_findings is not: a cap would hide findings.
         rule_ids: Only build cases for these rules (default: all live ones).
 
     Returns:
@@ -63,7 +65,8 @@ def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict:
             (root / path).write_text(case.code, encoding="utf-8")
             files.append(diff.FileDiff(path, case.code, _all_lines(case.code)))
         start = time.monotonic()
-        found, usage = pipeline.review_files(opts, root, files)
+        uncapped = dataclasses.replace(opts, max_findings=sys.maxsize)
+        found, usage = pipeline.review_files(uncapped, root, files)
         seconds = time.monotonic() - start
     flagged = {(f.path, f.rule_id) for f in found}
     return {

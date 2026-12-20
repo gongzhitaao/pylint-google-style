@@ -1,5 +1,6 @@
 """Tests for the eval runner, with a fake judge."""
 
+import dataclasses
 import pathlib
 import re
 
@@ -48,7 +49,7 @@ def test_scores_soft_rules(fake_client):
         return [conftest.finding(bad.get(code, "PYG-3.8.3-why"), 1)]
 
     record = evaluate.run(
-        _opts(fake_client(answer)),
+        dataclasses.replace(_opts(fake_client(answer)), max_findings=1),
         ["PYG-3.8.3-why", "PYG-3.18-function-length"],
     )
     assert record["model"] == "m"

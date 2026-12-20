@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import pathlib
 import subprocess
 import types
@@ -22,10 +21,12 @@ class FakeMessages:
         self.calls.append(kwargs)
         findings = self.answer(kwargs["messages"][0]["content"])
         return types.SimpleNamespace(
-            stop_reason="end_turn",
+            stop_reason="tool_use",
             content=[
                 types.SimpleNamespace(
-                    type="text", text=json.dumps({"findings": findings})
+                    type="tool_use",
+                    name="report_findings",
+                    input={"findings": findings},
                 )
             ],
             usage=types.SimpleNamespace(

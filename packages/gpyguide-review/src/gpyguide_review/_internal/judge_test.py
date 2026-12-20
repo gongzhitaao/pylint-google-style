@@ -2,6 +2,7 @@
 
 import types
 
+import anthropic
 import pytest
 
 import gpyguide_review
@@ -34,7 +35,7 @@ def test_user_prompt_has_ranges_file_and_diff():
     assert "<diff>" not in text
 
 
-def test_judge_calls_with_cache_and_schema(fake_client):
+def test_judge_calls_with_cache_and_forced_tool(fake_client):
     client = fake_client(
         lambda _: [
             conftest.finding("PYG-3.8.3-why", 1),
@@ -48,7 +49,8 @@ def test_judge_calls_with_cache_and_schema(fake_client):
     assert usage["cache_read_input_tokens"] == 50
     (call,) = client.messages.calls
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
-    assert call["output_config"]["format"]["schema"] == judge.SCHEMA
+    assert call["tools"][0]["input_schema"] == judge.SCHEMA
+    assert call["tool_choice"] == {"type": "tool", "name": "report_findings"}
 
 
 def test_judge_raises_on_refusal(fake_client):
@@ -60,10 +62,30 @@ def test_judge_raises_on_refusal(fake_client):
         judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
 
 
-@pytest.mark.parametrize("text", ["not json", '{"x": []}', '{"findings": [1]}'])
-def test_parse_rejects_bad_output(text):
+def test_judge_raises_without_tool_call(fake_client):
+    client = fake_client(lambda _: [])
+    response = client.messages.create(messages=[{"content": ""}])
+    response.content = [types.SimpleNamespace(type="text", text="{}")]
+    client.messages.create = lambda **_: response
+    with pytest.raises(judge.JudgeError, match="no tool call"):
+        judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
+
+
+def test_judge_wraps_api_errors(fake_client):
+    client = fake_client(lambda _: [])
+
+    def fail(**_):
+        raise anthropic.APIError("feature not allowed", request=None, body=None)
+
+    client.messages.create = fail
+    with pytest.raises(judge.JudgeError, match="API error"):
+        judge.judge(client, "m", "SYS", _FILE, _SOURCE, _soft())
+
+
+@pytest.mark.parametrize("answer", ["text", {"x": []}, {"findings": [1]}])
+def test_parse_rejects_bad_output(answer):
     with pytest.raises(judge.JudgeError, match="bad model output"):
-        judge.parse(text, "a.py", _soft())
+        judge.parse(answer, "a.py", _soft())
 
 
 def test_usage_tolerates_missing_fields(fake_client):

@@ -69,7 +69,10 @@ def review_files(
 def _judge_all(
     opts: Options, root: pathlib.Path, files: Sequence[diff.FileDiff]
 ) -> tuple[list[gpyguide_review.Finding], collections.Counter]:
-    """One judge call per file with matching soft rules; failures skip."""
+    """One judge call per file with matching soft rules; failures skip.
+
+    Skipped files are counted in usage["judge_errors"].
+    """
     system = judge.system_prompt(opts.rules)
     found, usage = [], collections.Counter()
     for file in files:
@@ -84,6 +87,7 @@ def _judge_all(
             )
         except judge.JudgeError as e:
             logging.warning("LLM review skipped: %s", e)
+            usage["judge_errors"] += 1
             continue
         found += more
         usage += used
