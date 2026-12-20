@@ -10,11 +10,13 @@ status: experimental
 Statement: when a value may be None (it is annotated "X | None" or
 defaults to None), test it with "is None" / "is not None"; do not detect
 None through truthiness ("x or default", "if not x"), which also catches
-empty, zero or False.  Truthiness tests of values that cannot be None are
-fine.
+empty, zero or False.  Truthiness tests of values that cannot be None, such
+as a str, int or list that may only be empty or zero, are fine.
 
-Question: does the code use "or" or "if not" on a value that may be None,
-so that a valid empty, zero or False value is treated as missing?
+Question: does the code use "or" or "if not" on a variable or parameter
+annotated "X | None" or defaulting to None, so that a valid empty, zero or
+False value is treated as missing?  Answer no when the value's type does
+not admit None, even if it may be empty or zero.
 
 Bad:
     """Example code for one style rule."""

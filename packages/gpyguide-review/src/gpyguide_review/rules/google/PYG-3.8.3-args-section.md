@@ -13,31 +13,31 @@ function's parameters.
 Bad:
     """Example code for one style rule."""
 
-    def connect(host: str, port: int, timeout: float) -> Connection:
-        """Opens a connection to a server.
+    def scale(width: float, height: float, factor: float) -> tuple[float, float]:
+        """Scales the size of a box.
 
         Args:
-            host: The server name.
-            port: The TCP port.
-            retries: How often to retry.
+            width: The box width.
+            height: The box height.
+            ratio: How much to grow the box.
 
         Returns:
-            The open connection.
+            The scaled width and height.
         """
-        return open_connection(host, port, timeout)
+        return width * factor, height * factor
 
 Good:
     """Example code for one style rule."""
 
-    def connect(host: str, port: int, timeout: float) -> Connection:
-        """Opens a connection to a server.
+    def scale(width: float, height: float, factor: float) -> tuple[float, float]:
+        """Scales the size of a box.
 
         Args:
-            host: The server name.
-            port: The TCP port.
-            timeout: Seconds to wait for the server to answer.
+            width: The box width.
+            height: The box height.
+            factor: How much to grow the box.
 
         Returns:
-            The open connection.
+            The scaled width and height.
         """
-        return open_connection(host, port, timeout)
+        return width * factor, height * factor

@@ -7,11 +7,14 @@ scope: {nodes: [function, class]}
 severity: nit
 status: experimental
 ---
-Statement: the docstring of a decorated function or class describes its
-behavior after the decorator is applied, as callers see it.
+Statement: the docstring of a decorated function or class (one with an
+@decorator line above its def or class) describes its behavior after the
+decorator is applied, as callers see it.
 
-Question: does the docstring of a decorated function or class describe the
-undecorated behavior where the decorator changes what callers see?
+Question: does a function or class with an @decorator line above it have a
+docstring that describes the undecorated behavior where the decorator
+changes what callers see?  A function with no @decorator line, including a
+decorator function itself, is never a match.
 
 Bad:
     """Example code for one style rule."""
