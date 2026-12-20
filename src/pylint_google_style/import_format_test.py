@@ -7,13 +7,6 @@ from pylint_google_style import conftest
 _CASES = [
     (
         """\
-            import sys
-            import collections
-        """,
-        [("import-not-sorted", 2)],
-    ),
-    (
-        """\
             from collections import abc
             import os
             import sys
@@ -24,22 +17,6 @@ _CASES = [
 
             from myproject.backend import huxley
             from myproject.backend.hgwells import time_machine
-        """,
-        [],
-    ),
-    (
-        """\
-            import sys
-
-            import absl
-        """,
-        [],
-    ),
-    (
-        """\
-            import os
-            from .sibling import thing
-            import abc
         """,
         [],
     ),

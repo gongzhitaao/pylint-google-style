@@ -1,7 +1,6 @@
-"""Comment spacing, TODO format and type comments.
+"""TODO format and type comments.
 
 See:
-https://google.github.io/styleguide/pyguide.html#385-block-and-inline-comments
 https://google.github.io/styleguide/pyguide.html#312-todo-comments
 https://google.github.io/styleguide/pyguide.html#3198-typing-variables
 """
@@ -14,15 +13,6 @@ from pylint import lint
 
 from pylint_google_style import _util
 
-_LINE_STARTS = frozenset(
-    {
-        tokenize.NEWLINE,
-        tokenize.NL,
-        tokenize.INDENT,
-        tokenize.DEDENT,
-        tokenize.ENCODING,
-    }
-)
 _TODO_RE = re.compile(r"#+\s*TODO\b")
 _GOOD_TODO_RE = re.compile(r"#\s*TODO\(([^()\s][^()]*)\): \S")
 _PERSON_RE = re.compile(r"[A-Za-z][\w.-]*")
@@ -41,17 +31,10 @@ def _todo_problem(text: str) -> str | None:
 
 
 class CommentChecker(checkers.BaseTokenChecker):
-    """Checks comment spacing, TODO comments and type comments."""
+    """Checks TODO comments and type comments."""
 
     name = "google-comment"
     msgs = {
-        "C9039": (
-            "%s",
-            "comment-spacing",
-            "Comments start at least 2 spaces away from the code with the"
-            " comment character #, followed by at least one space before"
-            " the text of the comment itself.",
-        ),
         "C9040": (
             "TODO comment should %s",
             "todo-format",
@@ -74,46 +57,16 @@ class CommentChecker(checkers.BaseTokenChecker):
         Args:
             tokens: The module's tokens.
         """
-        prev = None
         for tok in tokens:
-            if tok.type == tokenize.COMMENT:
-                self._check(tok, prev)
-            prev = tok
-
-    def _check(
-        self, tok: tokenize.TokenInfo, prev: tokenize.TokenInfo | None
-    ) -> None:
-        """Checks one comment token's spacing, TODO format and type."""
-        text, line = tok.string, tok.start[0]
-        if (
-            prev is not None
-            and prev.type not in _LINE_STARTS
-            and prev.end[0] == line
-            and tok.start[1] - prev.end[1] < 2  # noqa: PLR2004
-        ):
-            self.add_message(
-                "comment-spacing",
-                line=line,
-                args=("Put at least two spaces before an inline comment",),
-            )
-        body = text.lstrip("#")
-        if (
-            body
-            and not body[0].isspace()
-            and not (line == 1 and text.startswith("#!"))
-            and not text.startswith("#:")
-        ):
-            self.add_message(
-                "comment-spacing",
-                line=line,
-                args=("Put a space after '#' in a comment",),
-            )
-        if _TODO_RE.match(text):
-            problem = _todo_problem(text)
-            if problem:
-                self.add_message("todo-format", line=line, args=(problem,))
-        if _TYPE_COMMENT_RE.match(text):
-            self.add_message("type-comment", line=line)
+            if tok.type != tokenize.COMMENT:
+                continue
+            text, line = tok.string, tok.start[0]
+            if _TODO_RE.match(text):
+                problem = _todo_problem(text)
+                if problem:
+                    self.add_message("todo-format", line=line, args=(problem,))
+            if _TYPE_COMMENT_RE.match(text):
+                self.add_message("type-comment", line=line)
 
 
 def register(linter: lint.PyLinter) -> None:

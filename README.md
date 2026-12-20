@@ -2,8 +2,8 @@
 
 Pylint plugins for the parts of the
 [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
-that stock pylint does not check: import style, docstring sections, naming,
-whitespace and layout, type annotations, comments and more.  Each module
+that stock pylint and ruff do not check: import style, docstring sections,
+naming, type annotations, comments and more.  Each module
 holds one family of rules; every message cites its guide section below.
 
 Google publishes an official
@@ -34,7 +34,6 @@ Then enable the checkers you want by adding their modules to that
 [MAIN]
 load-plugins =
     pylint_google_style.accessor,
-    pylint_google_style.blank_lines,
     pylint_google_style.class_docstring,
     pylint_google_style.comment,
     pylint_google_style.comprehension,
@@ -47,7 +46,6 @@ load-plugins =
     pylint_google_style.import_format,
     pylint_google_style.import_module,
     pylint_google_style.lambda_function,
-    pylint_google_style.line_continuation,
     pylint_google_style.main_guard,
     pylint_google_style.naming,
     pylint_google_style.nested_function,
@@ -56,8 +54,7 @@ load-plugins =
     pylint_google_style.shebang,
     pylint_google_style.string_format,
     pylint_google_style.type_alias,
-    pylint_google_style.type_annotation,
-    pylint_google_style.whitespace
+    pylint_google_style.type_annotation
 ```
 
 Or on the command line:
@@ -92,13 +89,6 @@ pylint --load-plugins=pylint_google_style.import_module,pylint_google_style.docs
 | `C9020` | `typevar-name` | `type_alias` | [3.19.10](https://google.github.io/styleguide/pyguide.html#31910-type-variables) | A short type variable name that is public, constrained or bound. |
 | `C9021` | `typing-text` | `type_alias` | [3.19.11](https://google.github.io/styleguide/pyguide.html#31911-string-types) | `typing.Text`. |
 | `C9022` | `bare-generic-annotation` | `type_annotation` | [3.19.15](https://google.github.io/styleguide/pyguide.html#31915-generics) | A generic in a signature without type parameters (`Sequence`, `dict`). |
-| `C9024` | `backslash-continuation` | `line_continuation` | [3.2](https://google.github.io/styleguide/pyguide.html#32-line-length) | Backslash line continuation. |
-| `C9025` | `trailing-comma-same-line` | `line_continuation` | [3.4.1](https://google.github.io/styleguide/pyguide.html#341-trailing-commas-in-sequences-of-items) | A trailing comma right before the closing bracket (`(x,)` exempt). |
-| `C9026` | `blank-lines` | `blank_lines` | [3.5](https://google.github.io/styleguide/pyguide.html#35-blank-lines) | Not 2 blank lines between top-level definitions, 1 between methods and after a class docstring, or a blank line after a def line. |
-| `C9027` | `whitespace-in-brackets` | `whitespace` | [3.6](https://google.github.io/styleguide/pyguide.html#36-whitespace) | Whitespace inside brackets. |
-| `C9028` | `whitespace-around-punctuation` | `whitespace` | [3.6](https://google.github.io/styleguide/pyguide.html#36-whitespace) | Whitespace before, or none after, `,` `;` `:` (slices exempt). |
-| `C9029` | `whitespace-before-bracket` | `whitespace` | [3.6](https://google.github.io/styleguide/pyguide.html#36-whitespace) | Whitespace before the bracket of a call or subscript. |
-| `C9030` | `operator-spacing` | `whitespace` | [3.6](https://google.github.io/styleguide/pyguide.html#36-whitespace) | Not one space around assignment and comparison operators; spaces around a keyword `=`; none around an annotated default `=`. |
 | `C9031` | `shebang` | `shebang` | [3.7](https://google.github.io/styleguide/pyguide.html#37-shebang-line) | A `#!` other than python3, or in a module without a `__main__` guard. |
 | `C9032` | `docstring-summary` | `docstring` | [3.8.1](https://google.github.io/styleguide/pyguide.html#381-docstrings) | A docstring summary that wraps or does not end in `.` `?` `!`. |
 | `C9033` | `docstring-missing-returns` | `docstring` | [3.8.3](https://google.github.io/styleguide/pyguide.html#383-functions-and-methods) | A docstring with sections but no `Returns:` for a function that returns a value. |
@@ -107,14 +97,12 @@ pylint --load-plugins=pylint_google_style.import_module,pylint_google_style.docs
 | `C9036` | `override-missing-docstring` | `class_docstring` | [3.8.3.1](https://google.github.io/styleguide/pyguide.html#3831-overridden-methods) | An overriding method with neither a docstring nor `@override` (test modules exempt). |
 | `C9037` | `missing-attribute-doc` | `class_docstring` | [3.8.4](https://google.github.io/styleguide/pyguide.html#384-classes) | A class `Attributes:` section missing a public attribute. |
 | `C9038` | `class-docstring-summary` | `class_docstring` | [3.8.4](https://google.github.io/styleguide/pyguide.html#384-classes) | A class summary starting `Class that...`, or an exception's `Raised when...`. |
-| `C9039` | `comment-spacing` | `comment` | [3.8.5](https://google.github.io/styleguide/pyguide.html#385-block-and-inline-comments) | An inline comment less than two spaces from code, or `#text` without a space. |
 | `C9040` | `todo-format` | `comment` | [3.12](https://google.github.io/styleguide/pyguide.html#312-todo-comments) | A TODO not written `# TODO(link): text`, or whose context names a person. |
 | `C9041` | `type-comment` | `comment` | [3.19.8](https://google.github.io/styleguide/pyguide.html#3198-typing-variables) | A `# type: <type>` comment. |
 | `C9042` | `string-plus-format` | `string_format` | [3.10](https://google.github.io/styleguide/pyguide.html#310-strings) | A string formatted with `+` (three or more operands mixing literals and values). |
 | `C9043` | `string-accumulation-in-loop` | `string_format` | [3.10](https://google.github.io/styleguide/pyguide.html#310-strings) | A string accumulated with `+=` in a loop. |
 | `C9044` | `triple-single-quotes` | `string_format` | [3.10](https://google.github.io/styleguide/pyguide.html#310-strings) | `'''` strings in a file that does not use `'` for strings. |
 | `C9045` | `unmanaged-open` | `resource` | [3.11](https://google.github.io/styleguide/pyguide.html#311-files-sockets-and-similar-stateful-resources) | `open()` outside `with`, `contextlib.closing`, a `return` or an explicit `close()`. |
-| `C9046` | `import-not-sorted` | `import_format` | [3.13](https://google.github.io/styleguide/pyguide.html#313-imports-formatting) | Imports in one block not sorted by full module path, ignoring case. |
 | `C9047` | `multiple-names-in-from-import` | `import_format` | [3.13](https://google.github.io/styleguide/pyguide.html#313-imports-formatting) | Several names in one from-import (typing and collections.abc exempt). |
 | `C9048` | `single-char-name` | `naming` | [3.16.1](https://google.github.io/styleguide/pyguide.html#3161-names-to-avoid) | A single-character function, class, parameter or module variable name. |
 | `C9049` | `name-mangling` | `naming` | [3.16.2](https://google.github.io/styleguide/pyguide.html#3162-naming-conventions) | A name-mangled `__private` attribute or method. |
@@ -123,6 +111,20 @@ pylint --load-plugins=pylint_google_style.import_module,pylint_google_style.docs
 
 `__init__.py` files are exempt from the import checkers, since re-exporting
 symbols there is idiomatic.
+
+Layout rules that `ruff format` and ruff's isort rule already enforce have no
+checker here (the gaps in the message ids are those dropped checkers): line
+continuation and trailing commas (3.2, 3.4.1), blank lines (3.5), whitespace
+(3.6), comment spacing (3.8.5) and import order (3.13).  Run `ruff format`
+and `ruff check --select I001` alongside these plugins; to match the guide's
+import order and keep ruff from merging from-imports, set:
+
+```toml
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+force-single-line = true
+single-line-exclusions = ["typing", "collections.abc"]
+```
 
 ### Example
 

@@ -7,28 +7,6 @@ from pylint_google_style import conftest
 _CASES = [
     (
         """\
-            x = 1 # comment
-            y = 2  #comment
-            #!not a shebang
-        """,
-        [
-            ("comment-spacing", 1),
-            ("comment-spacing", 2),
-            ("comment-spacing", 3),
-        ],
-    ),
-    (
-        """\
-            #!/usr/bin/env python3
-            # A comment.
-            x = 1  # Fine.
-            #: Sphinx attribute doc.
-            ##########
-        """,
-        [],
-    ),
-    (
-        """\
             # TODO: fix this
             # TODO(jdoe): later
             # TODO(b/123) no colon
