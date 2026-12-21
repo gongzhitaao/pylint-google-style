@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from gpyguide_review import types
+from gpyguide_review._internal import project
 
 _PLUGIN_MODULES = (
     "accessor",
@@ -42,8 +43,8 @@ PLUGINS = ",".join(
 
 # Settings from Google's pylintrc (https://google.github.io/styleguide/pylintrc)
 # that the mapped messages depend on; they override the project's pylintrc.
+# The line length is the exception: it comes from the project (project.py).
 GOOGLE_OPTIONS = (
-    "--max-line-length=80",
     r"--ignore-long-lines=(?x)(^\s*(\#\ )?<?https?://\S+>?$|"
     r"^\s*(from\s+\S+\s+)?import\s+.+$)",
     "--single-line-if-stmt=y",
@@ -106,6 +107,7 @@ def check(
             "--enable=" + ",".join(sorted(by_msg)),
             f"--load-plugins={PLUGINS}",
             *GOOGLE_OPTIONS,
+            f"--max-line-length={project.line_length(root)}",
             "--output-format=json2",
             "--persistent=no",
             *paths,

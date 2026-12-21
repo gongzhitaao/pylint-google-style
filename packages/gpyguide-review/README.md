@@ -71,6 +71,12 @@ min_confidence = 0.7   # LLM findings below this are dropped
 max_findings = 20      # cap on LLM findings per run
 ```
 
+The mechanical rules use Google's pylintrc settings, except the line length:
+that is the project's own, the first of pylint's `max-line-length`
+(`pyproject.toml`, `.pylintrc`, `pylintrc`, `setup.cfg`), ruff's
+`line-length` (`ruff.toml`, `.ruff.toml`, `pyproject.toml`) and black's
+`line-length`, else Google's 80.
+
 ## GitLab
 
 A CI job on a merge request pipeline runs `gpyguide-review --mr --post` and

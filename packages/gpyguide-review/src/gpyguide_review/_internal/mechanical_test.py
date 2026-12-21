@@ -37,3 +37,13 @@ def test_to_finding_makes_paths_relative(tmp_path):
     finding = mechanical.to_finding(msg, rule, tmp_path)
     assert pathlib.Path(finding.path) == pathlib.Path("pkg/a.py")
     assert finding.message.endswith("(bare-except)")
+
+
+def test_line_length_comes_from_the_project(tmp_path):
+    long_name = "x" * 75
+    (tmp_path / "a.py").write_text(f'"""A."""\n\nNAME = "{long_name}"\n')
+    rules = gpyguide_review.load_rules()
+    found = mechanical.check(tmp_path, ["a.py"], rules)
+    assert [f.rule_id for f in found] == ["PYG-3.2-line-length"]
+    (tmp_path / "pyproject.toml").write_text("[tool.ruff]\nline-length = 88\n")
+    assert mechanical.check(tmp_path, ["a.py"], rules) == []
