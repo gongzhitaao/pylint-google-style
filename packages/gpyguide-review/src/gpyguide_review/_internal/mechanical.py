@@ -7,6 +7,7 @@ import pathlib
 import subprocess
 import sys
 from collections.abc import Sequence
+from typing import Any
 
 from gpyguide_review import types
 
@@ -90,7 +91,10 @@ def check(
     Raises:
         RuntimeError: pylint crashed or was misconfigured.
     """
-    by_msg = {m: r for r in rules if r.kind == "mechanical" for m in r.check}
+    by_msg = {}
+    for rule in rules:
+        if rule.kind == "mechanical":
+            by_msg.update(dict.fromkeys(rule.check, rule))
     if not paths or not by_msg:
         return []
     proc = subprocess.run(
@@ -121,7 +125,7 @@ def check(
 
 
 def to_finding(
-    msg: dict, rule: types.Rule, root: pathlib.Path
+    msg: dict[str, Any], rule: types.Rule, root: pathlib.Path
 ) -> types.Finding:
     """Converts one pylint json2 message to a finding.
 

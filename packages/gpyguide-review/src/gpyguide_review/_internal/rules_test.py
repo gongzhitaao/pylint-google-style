@@ -7,7 +7,8 @@ import pytest
 from pylint import lint
 
 import gpyguide_review
-from gpyguide_review._internal import mechanical, rules
+from gpyguide_review._internal import mechanical
+from gpyguide_review._internal import rules
 
 _RULE = """\
 ---
@@ -47,12 +48,10 @@ def test_catalog_covers_the_guide():
 
 
 def test_each_message_id_maps_to_one_rule():
-    msg_ids = [
-        m
-        for r in gpyguide_review.load_rules()
-        if r.kind == "mechanical"
-        for m in r.check
-    ]
+    msg_ids = []
+    for rule in gpyguide_review.load_rules():
+        if rule.kind == "mechanical":
+            msg_ids.extend(rule.check)
     assert len(msg_ids) == len(set(msg_ids))
 
 

@@ -8,7 +8,9 @@ import sys
 import tomllib
 
 import gpyguide_review
-from gpyguide_review._internal import evaluate, judge, pipeline
+from gpyguide_review._internal import evaluate
+from gpyguide_review._internal import judge
+from gpyguide_review._internal import pipeline
 from gpyguide_review._internal.render import json as render_json
 from gpyguide_review._internal.render import text as render_text
 

@@ -7,7 +7,8 @@ import pytest
 
 import gpyguide_review
 from gpyguide_review import conftest
-from gpyguide_review._internal import diff, judge
+from gpyguide_review._internal import diff
+from gpyguide_review._internal import judge
 
 _SOURCE = "def f():\n    pass\n"
 _FILE = diff.FileDiff("a.py", "@@ -0,0 +1,2 @@\n+x\n+y\n", frozenset({1, 2}))
@@ -56,14 +57,13 @@ def _judge(completion):
 
 
 def test_judge_calls_with_cache_and_forced_tool(fake_llm):
-    llm = fake_llm(
-        lambda _: [
-            conftest.finding("PYG-3.8.3-why", 1),
-            conftest.finding("PYG-2.4-bare-except", 2),
-            conftest.finding("PYG-3.8.3-args-section", 2),
-            conftest.finding("PYG-9.9-unknown", 2),
-        ]
-    )
+    answer = [
+        conftest.finding("PYG-3.8.3-why", 1),
+        conftest.finding("PYG-2.4-bare-except", 2),
+        conftest.finding("PYG-3.8.3-args-section", 2),
+        conftest.finding("PYG-9.9-unknown", 2),
+    ]
+    llm = fake_llm(lambda _: answer)
     rules = gpyguide_review.load_rules()
     cached = judge.prefix(rules)
     found, usage = judge.judge(llm, cached, _FILE, _SOURCE, rules)

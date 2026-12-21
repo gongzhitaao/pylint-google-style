@@ -24,7 +24,8 @@ import importlib.util
 import astroid
 from astroid import exceptions as astroid_exceptions
 from astroid import nodes
-from pylint import checkers, lint
+from pylint import checkers
+from pylint import lint
 
 # Modules exempt from the import check per Google Python Style Guide.
 # Only typing-related modules are exempt (for static analysis support).

@@ -5,7 +5,8 @@ import pathlib
 
 import gpyguide_review
 from gpyguide_review import conftest
-from gpyguide_review._internal import diff, pipeline
+from gpyguide_review._internal import diff
+from gpyguide_review._internal import pipeline
 
 _SOURCE = '''\
 """Module."""
@@ -48,15 +49,14 @@ def test_mechanical_only_without_llm(tmp_path):
 
 
 def test_filters_llm_findings(tmp_path, fake_llm):
-    llm = fake_llm(
-        lambda _: [
-            conftest.finding("PYG-3.16-descriptive-names", 4),
-            conftest.finding("PYG-3.8.3-why", 5, confidence=0.8),
-            conftest.finding("PYG-3.8.3-why", 5, confidence=0.9),
-            conftest.finding("PYG-3.8.3-why", 6, confidence=0.5),
-            conftest.finding("PYG-3.8.3-why", 1),
-        ]
-    )
+    answer = [
+        conftest.finding("PYG-3.16-descriptive-names", 4),
+        conftest.finding("PYG-3.8.3-why", 5, confidence=0.8),
+        conftest.finding("PYG-3.8.3-why", 5, confidence=0.9),
+        conftest.finding("PYG-3.8.3-why", 6, confidence=0.5),
+        conftest.finding("PYG-3.8.3-why", 1),
+    ]
+    llm = fake_llm(lambda _: answer)
     found, usage = _review(tmp_path, llm)
     assert [(f.rule_id, f.line, f.confidence) for f in found] == [
         ("PYG-2.12-mutable-default", 4, 1.0),
@@ -66,12 +66,11 @@ def test_filters_llm_findings(tmp_path, fake_llm):
 
 
 def test_caps_llm_findings(tmp_path, fake_llm):
-    llm = fake_llm(
-        lambda _: [
-            conftest.finding("PYG-3.8.3-why", 5, 0.8),
-            conftest.finding("PYG-3.8.3-why", 6, 0.9),
-        ]
-    )
+    answer = [
+        conftest.finding("PYG-3.8.3-why", 5, 0.8),
+        conftest.finding("PYG-3.8.3-why", 6, 0.9),
+    ]
+    llm = fake_llm(lambda _: answer)
     found, _ = _review(tmp_path, llm, max_findings=1)
     assert [f.line for f in found if f.rule_id == "PYG-3.8.3-why"] == [6]
 

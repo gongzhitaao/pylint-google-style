@@ -33,7 +33,33 @@ persistent=no
 
 # List of plugins (as comma separated values of python modules names) to load,
 # usually to register additional checkers.
-load-plugins=pylint_google_style.import_module,pylint_google_style.relative_import
+# All of this repo's checkers plus the pylint extensions that gpyguide-review's
+# mechanical layer loads (packages/gpyguide-review/.../mechanical.py).
+load-plugins=pylint_google_style.accessor,
+             pylint_google_style.class_docstring,
+             pylint_google_style.comment,
+             pylint_google_style.comprehension,
+             pylint_google_style.conditional_expression,
+             pylint_google_style.decorator,
+             pylint_google_style.default_iterator,
+             pylint_google_style.docstring,
+             pylint_google_style.exception_name,
+             pylint_google_style.implicit_false,
+             pylint_google_style.import_format,
+             pylint_google_style.import_module,
+             pylint_google_style.lambda_function,
+             pylint_google_style.main_guard,
+             pylint_google_style.naming,
+             pylint_google_style.nested_function,
+             pylint_google_style.relative_import,
+             pylint_google_style.resource,
+             pylint_google_style.shebang,
+             pylint_google_style.string_format,
+             pylint_google_style.type_alias,
+             pylint_google_style.type_annotation,
+             pylint.extensions.docparams,
+             pylint.extensions.docstyle,
+             pylint.extensions.typing
 
 # Use multiple processes to speed up Pylint.
 jobs=4
@@ -221,11 +247,17 @@ method-rgx=(?x)^(?:(?P<exempt>_[a-z0-9_]+__|runTest|setUp|tearDown|setUpTestCase
 
 # Regular expression which should only match function or class names that do
 # not require a docstring.
-no-docstring-rgx=(__.*__|main|test.*|.*test|.*Test)$
+no-docstring-rgx=(_.*|main|test.*|.*test|.*Test)$
 
 # Minimum line length for functions/classes that require docstrings, shorter
 # ones are exempt.
 docstring-min-length=12
+
+
+[PARAMETER_DOCUMENTATION]
+
+# Docstring style that docparams checks against.
+default-docstring-type=google
 
 
 [TYPECHECK]
@@ -323,7 +355,7 @@ redefining-builtins-modules=six,six.moves,past.builtins,future.builtins,functool
 
 # Logging modules to check that the string format arguments are in logging
 # function parameter format
-logging-modules=logging,absl.logging,tensorflow.io.logging
+logging-modules=logging,absl.logging
 
 
 [SIMILARITIES]

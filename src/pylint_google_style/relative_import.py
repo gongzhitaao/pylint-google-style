@@ -17,7 +17,8 @@ See: https://google.github.io/styleguide/pyguide.html#22-imports
 """
 
 from astroid import nodes
-from pylint import checkers, lint
+from pylint import checkers
+from pylint import lint
 
 
 class RelativeImportChecker(checkers.BaseChecker):

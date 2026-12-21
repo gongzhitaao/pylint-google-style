@@ -62,9 +62,11 @@ def finding(rule_id, line, confidence=0.9):
 @pytest.fixture
 def fake_llm():
     """Returns a factory: fake_llm(answer) -> LLM with a fake completion."""
-    return lambda answer: gpyguide_review.LLM(
-        model="m", completion=FakeCompletion(answer)
-    )
+
+    def make(answer):
+        return gpyguide_review.LLM(model="m", completion=FakeCompletion(answer))
+
+    return make
 
 
 def git(cwd: pathlib.Path, *args: str) -> str:
