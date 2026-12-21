@@ -1,6 +1,9 @@
 """Tests for running pylint and mapping messages to rule ids."""
 
 import pathlib
+import sys
+
+import pytest
 
 import gpyguide_review
 from gpyguide_review._internal import mechanical
@@ -46,4 +49,24 @@ def test_line_length_comes_from_the_project(tmp_path):
     found = mechanical.check(tmp_path, ["a.py"], rules)
     assert [f.rule_id for f in found] == ["PYG-3.2-line-length"]
     (tmp_path / "pyproject.toml").write_text("[tool.ruff]\nline-length = 88\n")
+    assert mechanical.check(tmp_path, ["a.py"], rules) == []
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 701 tokens")
+def test_py_version_comes_from_the_project(tmp_path):
+    (tmp_path / "a.py").write_text(
+        '"""A."""\n\nNAME = "x"\nKIND = "y"\n'
+        "LABEL = f\"{' '.join([NAME, KIND])}\"\n"
+    )
+    rules = gpyguide_review.load_rules()
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nrequires-python = ">=3.12"\n'
+    )
+    found = mechanical.check(tmp_path, ["a.py"], rules)
+    assert [(f.rule_id, f.line) for f in found] == [
+        ("PYG-3.10-quote-consistency", 5)
+    ]
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nrequires-python = ">=3.11"\n'
+    )
     assert mechanical.check(tmp_path, ["a.py"], rules) == []

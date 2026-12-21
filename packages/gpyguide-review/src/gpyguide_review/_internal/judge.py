@@ -77,7 +77,6 @@ TOOL = {
         "parameters": SCHEMA,
     },
 }
-_TOOL_NAME = TOOL["function"]["name"]
 
 PROMPT_HASH = hashlib.sha256(
     (INSTRUCTIONS + MECHANICAL + json.dumps(TOOL, sort_keys=True)).encode()
@@ -193,6 +192,103 @@ def judge(
             skipped the tool call or broke the schema.
     """
     prompt = user_prompt(file, source, [r.id for r in rules])
+    answer, usage = _call(llm, cached.system, prompt, cached.tool, file.path)
+    return parse(answer, file.path, rules), usage
+
+
+CONFIRM_INSTRUCTIONS = """\
+pylint reported the lines below under a Google Python Style Guide rule, but
+its check is known to misfire there.  For each line decide whether the code
+truly violates the rule as stated, exceptions included, for the Python
+versions the project supports.  Answer by calling
+the confirm_findings tool with one verdict per line; violates is true only
+for a clear violation.
+
+"""
+
+CONFIRM_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "confirm_findings",
+        "description": "Says which reported lines truly violate the rule.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "verdicts": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "line": {"type": "integer"},
+                            "violates": {"type": "boolean"},
+                            "reason": {"type": "string"},
+                        },
+                        "required": ["line", "violates", "reason"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["verdicts"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+def confirm(
+    llm: types.LLM,
+    rule: types.Rule,
+    source: str,
+    findings: Sequence[types.Finding],
+    python: str | None = None,
+) -> tuple[list[types.Finding], collections.Counter]:
+    """Asks the LLM which suspect mechanical findings of one file are real.
+
+    Args:
+        llm: The model and its endpoint.
+        rule: The rule the findings cite.
+        source: Full text of their file.
+        findings: Suspect findings of one rule in one file.
+        python: The oldest Python the project supports, if known; what is
+            legal syntax, and so what "needed" means, depends on it.
+
+    Returns:
+        The confirmed findings and the token usage.
+
+    Raises:
+        JudgeError: As judge() does.
+    """
+    path = findings[0].path
+    numbered = "\n".join(
+        f"{i:>5}  {line}" for i, line in enumerate(source.splitlines(), 1)
+    )
+    system = (
+        f"{CONFIRM_INSTRUCTIONS}## {rule.id}\nStatement: {rule.statement}\n"
+        f"Bad:\n{rule.bad}\nGood:\n{rule.good}\n"
+    )
+    reported = "\n".join(f"- line {f.line}: {f.message}" for f in findings)
+    version = f"Python {python} or later" if python else "unknown"
+    prompt = (
+        f"File: {path}\nThe project supports: {version}\n\n"
+        f"Reported:\n{reported}\n\n<file>\n{numbered}\n</file>"
+    )
+    answer, usage = _call(llm, system, prompt, CONFIRM_TOOL, path)
+    try:
+        real = {int(v["line"]) for v in answer["verdicts"] if v["violates"]}
+    except (ValueError, KeyError, TypeError) as e:
+        raise JudgeError(f"{path}: bad model output: {e}") from None
+    return [f for f in findings if f.line in real], usage
+
+
+def _call(
+    llm: types.LLM,
+    system: str,
+    prompt: str,
+    tool: dict[str, Any],
+    path: str,
+) -> tuple[Any, collections.Counter]:
+    """Makes one forced tool call; returns its decoded input and usage."""
+    name = tool["function"]["name"]
     lib = litellm()
     completion = llm.completion or lib.completion
     try:
@@ -207,34 +303,31 @@ def judge(
                     "content": [
                         {
                             "type": "text",
-                            "text": cached.system,
+                            "text": system,
                             "cache_control": {"type": "ephemeral"},
                         }
                     ],
                 },
                 {"role": "user", "content": prompt},
             ],
-            tools=[cached.tool],
-            tool_choice={"type": "function", "function": {"name": _TOOL_NAME}},
+            tools=[tool],
+            tool_choice={"type": "function", "function": {"name": name}},
         )
     except tuple(lib.exceptions.LITELLM_EXCEPTION_TYPES) as e:
-        raise JudgeError(f"{file.path}: API error: {e}") from None
+        raise JudgeError(f"{path}: API error: {e}") from None
     usage = _usage(response)
     choice = response.choices[0]
     if choice.finish_reason in {"length", "content_filter"}:
-        raise JudgeError(f"{file.path}: finish_reason {choice.finish_reason}")
+        raise JudgeError(f"{path}: finish_reason {choice.finish_reason}")
     calls = [
-        c
-        for c in choice.message.tool_calls or ()
-        if c.function.name == _TOOL_NAME
+        c for c in choice.message.tool_calls or () if c.function.name == name
     ]
     if not calls:
-        raise JudgeError(f"{file.path}: no tool call")
+        raise JudgeError(f"{path}: no tool call")
     try:
-        answer = json.loads(calls[0].function.arguments)
+        return json.loads(calls[0].function.arguments), usage
     except (TypeError, ValueError) as e:
-        raise JudgeError(f"{file.path}: bad tool arguments: {e}") from None
-    return parse(answer, file.path, rules), usage
+        raise JudgeError(f"{path}: bad tool arguments: {e}") from None
 
 
 def _usage(response: Any) -> collections.Counter:

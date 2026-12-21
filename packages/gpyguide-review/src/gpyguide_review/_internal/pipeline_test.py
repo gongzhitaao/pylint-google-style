@@ -1,7 +1,11 @@
 """Tests for the review pipeline and its filters."""
 
 import dataclasses
+import json
 import pathlib
+import sys
+
+import pytest
 
 import gpyguide_review
 from gpyguide_review import conftest
@@ -94,3 +98,38 @@ def test_review_reads_git(repo, fake_llm):
         ("PYG-3.8.3-docstring-required", 6)
     ]
     assert len(llm.completion.calls) == 1
+
+
+_QUOTED = '''"""Module."""
+
+NAME = "x"
+LABEL = f"z {'-'.join([NAME])}"
+'''
+
+
+def _quote_review(tmp_path, llm):
+    (tmp_path / "a.py").write_text(_QUOTED)
+    files = [diff.FileDiff("a.py", _QUOTED, frozenset({3, 4}))]
+    found, usage = pipeline.review_files(_opts(llm), tmp_path, files)
+    return [f.rule_id for f in found], usage
+
+
+def _confirming(violates):
+    def completion(**kwargs):
+        if kwargs["tool_choice"]["function"]["name"] == "report_findings":
+            return conftest.response(json.dumps({"findings": []}))
+        verdicts = [{"line": 4, "violates": violates, "reason": "r"}]
+        return conftest.response(
+            json.dumps({"verdicts": verdicts}), name="confirm_findings"
+        )
+
+    return gpyguide_review.LLM(model="m", completion=completion)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 701 tokens")
+def test_fstring_quotes_need_llm_confirmation(tmp_path):
+    assert not _quote_review(tmp_path, None)[0]
+    assert not _quote_review(tmp_path, _confirming(False))[0]
+    found, usage = _quote_review(tmp_path, _confirming(True))
+    assert found == ["PYG-3.10-quote-consistency"]
+    assert usage["prompt_tokens"] == 200  # confirm + judge

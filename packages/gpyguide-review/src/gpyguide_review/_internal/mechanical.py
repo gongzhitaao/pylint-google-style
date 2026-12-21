@@ -108,6 +108,7 @@ def check(
             f"--load-plugins={PLUGINS}",
             *GOOGLE_OPTIONS,
             f"--max-line-length={project.line_length(root)}",
+            *_py_version(root),
             "--output-format=json2",
             "--persistent=no",
             *paths,
@@ -124,6 +125,17 @@ def check(
         for m in json.loads(proc.stdout)["messages"]
         if m["messageId"] in by_msg
     ]
+
+
+def _py_version(root: pathlib.Path) -> list[str]:
+    """--py-version for the project's oldest Python, if it says.
+
+    pylint otherwise assumes the running interpreter, and on 3.12+ counts
+    the strings inside f-string replacement fields when it decides which
+    quote a module prefers (inconsistent-quotes).
+    """
+    version = project.min_python(root)
+    return [f"--py-version={version}"] if version else []
 
 
 def to_finding(

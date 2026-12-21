@@ -38,3 +38,17 @@ def test_ignores_broken_files(tmp_path):
     (tmp_path / "pyproject.toml").write_text("[tool.ruff\n")
     (tmp_path / ".pylintrc").write_text("not an ini file\n")
     assert project.line_length(tmp_path) == 80
+
+
+@pytest.mark.parametrize(
+    ("text", "version"),
+    [
+        ('[project]\nrequires-python = ">=3.11"\n', "3.11"),
+        ('[project]\nrequires-python = ">= 3.12, <4"\n', "3.12"),
+        ('[tool.pylint.main]\npy-version = "3.13"\n', "3.13"),
+        ("[project]\n", None),
+    ],
+)
+def test_min_python(tmp_path, text, version):
+    (tmp_path / "pyproject.toml").write_text(text)
+    assert project.min_python(tmp_path) == version
