@@ -198,8 +198,8 @@ PR, `Release X.Y.Z`, from the bot branch `release/next`.  On every push to
 `main` it rebuilds that branch from `main`: it bumps the version (minor for
 `added`, `changed` or `removed`; patch otherwise), runs `towncrier build`
 (which writes the `CHANGELOG.md` section and deletes the fragments), and
-dispatches CI on the branch so the PR gets its required checks.  The PR body
-shows the new changelog section.  With no fragments left, it closes the PR.
+approves the PR's CI runs, which GitHub holds for approval on a PR opened with
+`GITHUB_TOKEN`.  The PR body shows the new changelog section.  With no fragments left, it closes the PR.
 Do not push to `release/next`; it is overwritten.
 
 To release, merge the release PR.  The `Publish to PyPI` workflow sees the

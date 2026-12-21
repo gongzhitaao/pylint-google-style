@@ -2,9 +2,9 @@ name: Release PR
 
 # Keeps one open PR "Release X.Y.Z" from the bot branch release/next while
 # changelog.d/ holds fragments; closes it when none are left.  Merging it
-# releases (see publish.yml).  A push made with GITHUB_TOKEN triggers no
-# pull_request workflow, so CI is dispatched on release/next by hand to give
-# the PR head its required checks.
+# releases (see publish.yml).  GitHub holds the pull_request runs of a PR
+# opened or updated with GITHUB_TOKEN for approval, so this workflow approves
+# them; they give the PR head its required checks.
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write        # push release/next
       pull-requests: write   # open, update or close the release PR
-      actions: write         # dispatch CI on release/next
+      actions: write         # approve the release PR's pull_request runs
     env:
       GH_TOKEN: ${{ github.token }}
       PULLS: repos/${{ github.repository }}/pulls
@@ -63,4 +63,23 @@ jobs:
             gh api "$PULLS" -f base=main -f head=release/next \
               -f title="Release $version" -F body=@"$RUNNER_TEMP/body.md"
           fi
-          gh workflow run ci.yml --ref release/next
+      - name: Approve the release PR's runs
+        if: steps.level.outputs.level != ''
+        run: |
+          sha=$(git rev-parse HEAD)
+          runs="repos/${{ github.repository }}/actions/runs"
+          approved=0
+          for _ in $(seq 12); do
+            sleep 10
+            ids=$(gh api "$runs?event=pull_request&head_sha=$sha&status=action_required" \
+              --jq '.workflow_runs[].id')
+            if [ -z "$ids" ] && [ "$approved" -gt 0 ]; then break; fi
+            for id in $ids; do
+              gh api -X POST "$runs/$id/approve"
+              approved=$((approved + 1))
+            done
+          done
+          if [ "$approved" -eq 0 ]; then
+            echo "::error::No run on $sha to approve; approve it in the PR's merge box."
+            exit 1
+          fi
