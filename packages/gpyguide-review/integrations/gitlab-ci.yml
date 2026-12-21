@@ -1,0 +1,40 @@
+# gpyguide-review on GitLab merge requests: an advisory job that posts
+# findings as line comments from a bot account.  It never blocks the MR.
+#
+# Use it from .gitlab-ci.yml (or copy this file):
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/gongzhitaao/pylint-google-style/main/packages/gpyguide-review/integrations/gitlab-ci.yml
+#
+# Masked CI/CD variables it expects:
+#   GPYGUIDE_GITLAB_TOKEN  token of the bot that posts (scope: api)
+#   GPYGUIDE_MODEL         LiteLLM model, e.g. litellm_proxy/<model>
+#   provider credentials   e.g. LITELLM_PROXY_API_BASE and
+#                          LITELLM_PROXY_API_KEY, or ANTHROPIC_API_KEY
+#
+# Run it only on MRs labelled gpyguide, or only by hand: override `rules:`
+# in your own .gitlab-ci.yml.
+#
+#   gpyguide-review:
+#     rules:
+#       - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /gpyguide/
+#
+#   gpyguide-review:
+#     rules:
+#       - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#         when: manual
+
+gpyguide-review:
+  stage: test
+  image: ghcr.io/astral-sh/uv:python3.13-bookworm
+  needs: []
+  interruptible: true
+  allow_failure: true
+  variables:
+    GIT_DEPTH: "0"  # the review diffs against the MR's merge base
+    # gpyguide-review is not on PyPI yet.
+    GPYGUIDE_REVIEW_FROM: "git+https://github.com/gongzhitaao/pylint-google-style#subdirectory=packages/gpyguide-review"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - uv tool run --from "$GPYGUIDE_REVIEW_FROM" gpyguide-review --mr --post
