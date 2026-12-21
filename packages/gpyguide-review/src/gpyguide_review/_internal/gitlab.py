@@ -21,9 +21,15 @@ from gpyguide_review._internal.render import gitlab as render_gitlab
 
 _TIMEOUT = 30
 _BAD_REQUEST = 400
-# Rate-limited or briefly unavailable: wait and try again.
-_RETRY_STATUSES = frozenset({429, 502, 503, 504})
+# Rate-limited: GitLab did not act, so any request is safe to retry.
+_RATE_LIMITED = 429
+# Briefly unavailable: GitLab may have acted (a POST may have posted), so only
+# requests that are safe to repeat are retried.
+_UNAVAILABLE = frozenset({502, 503, 504})
+_IDEMPOTENT = frozenset({"GET", "PUT"})
 _TRIES = 5
+# A longer Retry-After would stall the CI job; give up instead.
+_MAX_WAIT = 60.0
 
 
 class GitLabError(RuntimeError):
@@ -78,8 +84,9 @@ class Client:
         Returns:
             The decoded JSON response and the X-Next-Page header.
 
-        A 429, 502, 503 or 504 is retried up to 5 tries, waiting the
-        Retry-After seconds, else 1, 2, 4, 8 s.
+        A 429, and for GET and PUT also a 502, 503 or 504, is retried up
+        to 5 tries, waiting the Retry-After seconds (at most 60), else 1,
+        2, 4, 8 s.  A POST is not retried on 5xx: it may have posted.
 
         Raises:
             GitLabError: The API answered with an error status.
@@ -88,9 +95,13 @@ class Client:
             try:
                 return self._call_once(method, path, body)
             except GitLabError as e:
-                if e.status not in _RETRY_STATUSES or attempt == _TRIES - 1:
+                wait = e.retry_after or 2.0**attempt
+                retryable = e.status == _RATE_LIMITED or (
+                    e.status in _UNAVAILABLE and method in _IDEMPOTENT
+                )
+                if not retryable or attempt == _TRIES - 1 or wait > _MAX_WAIT:
                     raise
-                (self.sleep or time.sleep)(e.retry_after or 2.0**attempt)
+                (self.sleep or time.sleep)(wait)
         raise AssertionError("unreachable")
 
     def _call_once(
@@ -147,8 +158,8 @@ def publish(
         findings: The run's findings, with paths relative to root.
         root: Directory the finding paths are relative to.
         model: The LLM that judged the soft rules; None if none did.
-        max_comments: Cap on the bot's line comments for the current
-            findings, kept ones included; the rest go to the summary.
+        max_comments: Cap on the bot's open line comments for the current
+            findings, kept open ones included; the rest go to the summary.
 
     Returns:
         Counts of what was posted, kept, resolved, left unplaced and
@@ -168,10 +179,15 @@ def publish(
     posted, unplaced, capped = 0, [], []
     payloads = render_gitlab.discussions(findings, root)
     kept = sum(item["fingerprint"] in threads for item in payloads)
+    kept_open = sum(
+        not threads[item["fingerprint"]][1]
+        for item in payloads
+        if item["fingerprint"] in threads
+    )
     for item in payloads:
         if item["fingerprint"] in threads:
             continue
-        if kept + posted >= max_comments:
+        if kept_open + posted >= max_comments:
             capped.append(item["finding"])
             continue
         body = {

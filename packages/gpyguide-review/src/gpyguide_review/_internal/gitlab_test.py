@@ -252,6 +252,14 @@ def test_cap_counts_kept_threads(client, root):
     assert (result.posted, result.kept, result.capped) == (0, 1, 1)
 
 
+def test_cap_ignores_resolved_threads(client, fake, root):
+    gitlab.publish(client, [_finding("R", 1)], root, None)
+    fake.discussions[0]["notes"][0]["resolved"] = True  # a human resolved it
+    findings = [_finding("R", 1), _finding("S", 2)]
+    result = gitlab.publish(client, findings, root, None, max_comments=1)
+    assert (result.posted, result.kept, result.capped) == (1, 1, 0)
+
+
 def _flaky(fake, failures, status, headers):
     """Wraps fake so its first `failures` calls answer status."""
     calls = []
@@ -287,3 +295,25 @@ def test_gives_up_after_five_tries(fake, root):
     with pytest.raises(gitlab.GitLabError, match="503"):
         gitlab.publish(client, [], root, None)
     assert waits == [1.0, 2.0, 4.0, 8.0]
+
+
+def test_post_is_not_retried_when_unavailable(fake):
+    waits = []
+    urlopen = _flaky(fake, 99, 503, {})
+    client = gitlab.Client(
+        "https://gl/api/v4", "g/p", 3, "tok", urlopen, waits.append
+    )
+    with pytest.raises(gitlab.GitLabError, match="503"):
+        client.call("POST", client.mr_path("/notes"), {"body": "x"})
+    assert not waits
+
+
+def test_gives_up_on_a_long_retry_after(fake, root):
+    waits = []
+    urlopen = _flaky(fake, 1, 429, {"Retry-After": "3600"})
+    client = gitlab.Client(
+        "https://gl/api/v4", "g/p", 3, "tok", urlopen, waits.append
+    )
+    with pytest.raises(gitlab.GitLabError, match="429"):
+        gitlab.publish(client, [], root, None)
+    assert not waits
