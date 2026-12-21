@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:   # the release PR workflow runs CI on release/next
 
 jobs:
   test:
