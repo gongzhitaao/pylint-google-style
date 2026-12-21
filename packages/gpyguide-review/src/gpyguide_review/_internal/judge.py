@@ -285,6 +285,7 @@ def parse(
                 suggestion=item["suggestion"],
                 confidence=float(item["confidence"]),
                 url=by_id[item["rule_id"]].source,
+                kind="soft",
             )
             for item in items
             if item["rule_id"] in by_id

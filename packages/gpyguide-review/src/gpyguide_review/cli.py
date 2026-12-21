@@ -7,6 +7,7 @@ import pathlib
 import sys
 import tomllib
 from collections.abc import Mapping
+from typing import Any
 
 import gpyguide_review
 from gpyguide_review._internal import diff
@@ -65,7 +66,13 @@ def _run(
         print(renderer.render(findings))
     if client is not None:
         model = opts.llm.model if opts.llm else None
-        result = gitlab.publish(client, findings, root, model)
+        result = gitlab.publish(
+            client,
+            findings,
+            root,
+            model,
+            max_comments=_config(args).get("max_comments", 20),
+        )
         print(f"gpyguide-review: GitLab {result}", file=sys.stderr)
     return 1 if args.strict and findings else 0
 
@@ -151,14 +158,17 @@ def _client(args: argparse.Namespace, env: Mapping[str, str]) -> gitlab.Client:
     return gitlab.Client(url, project, int(iid), token)
 
 
+def _config(args: argparse.Namespace) -> dict[str, Any]:
+    """The project's .gpyguide/config.toml, or {} without one."""
+    if not args.config.is_file():
+        return {}
+    return tomllib.loads(args.config.read_text(encoding="utf-8"))
+
+
 def _options(
     args: argparse.Namespace, env: Mapping[str, str]
 ) -> pipeline.Options:
-    config = (
-        tomllib.loads(args.config.read_text(encoding="utf-8"))
-        if args.config.is_file()
-        else {}
-    )
+    config = _config(args)
     rules_dir = args.rules_dir or (_RULES_DIR if _RULES_DIR.is_dir() else None)
     return pipeline.Options(
         base=_mr_base(args, env),

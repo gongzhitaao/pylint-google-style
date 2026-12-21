@@ -1,5 +1,6 @@
 """Tests for posting reviews to GitLab, against an in-memory GitLab."""
 
+import dataclasses
 import io
 import json
 import re
@@ -232,3 +233,99 @@ def test_other_api_errors_raise(root):
     client = gitlab.Client("https://gl/api/v4", "g/p", 3, "t", urlopen=fail)
     with pytest.raises(gitlab.GitLabError, match="401 401 Unauthorized"):
         gitlab.publish(client, [], root, None)
+
+
+def test_cap_holds_back_comments_and_lists_them(client, fake, root):
+    findings = [_finding("R", 1), _finding("S", 2), _finding("T", 3, "late")]
+    result = gitlab.publish(client, findings, root, None, max_comments=2)
+    assert result == gitlab.Result(
+        posted=2, kept=0, resolved=0, unplaced=0, capped=1
+    )
+    note = fake.bodies()[-1]
+    assert "Not posted (comment cap reached):" in note
+    assert "- `a.py:3` **[T]** late" in note
+
+
+def test_cap_posts_soft_findings_first(client, fake, root):
+    findings = [
+        _finding("R", 1),
+        dataclasses.replace(_finding("S", 2, "judged"), kind="soft"),
+    ]
+    result = gitlab.publish(client, findings, root, None, max_comments=1)
+    assert (result.posted, result.capped) == (1, 1)
+    assert fake.bodies()[0].startswith("**[S]** judged")
+    assert "- `a.py:1` **[R]** msg" in fake.bodies()[-1]
+
+
+def test_cap_counts_kept_threads(client, root):
+    gitlab.publish(client, [_finding("R", 1)], root, None)
+    findings = [_finding("R", 1), _finding("S", 2)]
+    result = gitlab.publish(client, findings, root, None, max_comments=1)
+    assert (result.posted, result.kept, result.capped) == (0, 1, 1)
+
+
+def test_cap_ignores_resolved_threads(client, fake, root):
+    gitlab.publish(client, [_finding("R", 1)], root, None)
+    fake.discussions[0]["notes"][0]["resolved"] = True  # a human resolved it
+    findings = [_finding("R", 1), _finding("S", 2)]
+    result = gitlab.publish(client, findings, root, None, max_comments=1)
+    assert (result.posted, result.kept, result.capped) == (1, 1, 0)
+
+
+def _flaky(fake, failures, status, headers):
+    """Wraps fake so its first `failures` calls answer status."""
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(request.full_url)
+        if len(calls) <= failures:
+            raise urllib.error.HTTPError(
+                request.full_url, status, "", headers, io.BytesIO(b"slow down")
+            )
+        return fake(request, timeout)
+
+    return urlopen
+
+
+def test_retries_when_rate_limited(fake, root):
+    waits = []
+    urlopen = _flaky(fake, 2, 429, {"Retry-After": "3"})
+    client = gitlab.Client(
+        "https://gl/api/v4", "g/p", 3, "tok", urlopen, waits.append
+    )
+    result = gitlab.publish(client, [_finding("R", 1)], root, None)
+    assert result.posted == 1
+    assert waits == [3.0, 3.0]
+
+
+def test_gives_up_after_five_tries(fake, root):
+    waits = []
+    urlopen = _flaky(fake, 99, 503, {})
+    client = gitlab.Client(
+        "https://gl/api/v4", "g/p", 3, "tok", urlopen, waits.append
+    )
+    with pytest.raises(gitlab.GitLabError, match="503"):
+        gitlab.publish(client, [], root, None)
+    assert waits == [1.0, 2.0, 4.0, 8.0]
+
+
+def test_post_is_not_retried_when_unavailable(fake):
+    waits = []
+    urlopen = _flaky(fake, 99, 503, {})
+    client = gitlab.Client(
+        "https://gl/api/v4", "g/p", 3, "tok", urlopen, waits.append
+    )
+    with pytest.raises(gitlab.GitLabError, match="503"):
+        client.call("POST", client.mr_path("/notes"), {"body": "x"})
+    assert not waits
+
+
+def test_gives_up_on_a_long_retry_after(fake, root):
+    waits = []
+    urlopen = _flaky(fake, 1, 429, {"Retry-After": "3600"})
+    client = gitlab.Client(
+        "https://gl/api/v4", "g/p", 3, "tok", urlopen, waits.append
+    )
+    with pytest.raises(gitlab.GitLabError, match="429"):
+        gitlab.publish(client, [], root, None)
+    assert not waits

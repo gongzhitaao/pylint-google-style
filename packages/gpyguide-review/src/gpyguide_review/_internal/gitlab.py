@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import pathlib
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +21,15 @@ from gpyguide_review._internal.render import gitlab as render_gitlab
 
 _TIMEOUT = 30
 _BAD_REQUEST = 400
+# Rate-limited: GitLab did not act, so any request is safe to retry.
+_RATE_LIMITED = 429
+# Briefly unavailable: GitLab may have acted (a POST may have posted), so only
+# requests that are safe to repeat are retried.
+_UNAVAILABLE = frozenset({502, 503, 504})
+_IDEMPOTENT = frozenset({"GET", "PUT"})
+_TRIES = 5
+# A longer Retry-After would stall the CI job; give up instead.
+_MAX_WAIT = 60.0
 
 
 class GitLabError(RuntimeError):
@@ -28,6 +38,15 @@ class GitLabError(RuntimeError):
     def __init__(self, method: str, path: str, status: int, detail: str):
         super().__init__(f"GitLab {method} {path}: {status} {detail}")
         self.status = status
+        self.retry_after: float | None = None
+
+
+def _seconds(value: str | None) -> float | None:
+    """Retry-After in seconds; None if absent or an HTTP date."""
+    try:
+        return float(value) if value else None
+    except ValueError:
+        return None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -41,6 +60,8 @@ class Client:
         token: A token of the bot that posts; sent as PRIVATE-TOKEN.
         urlopen: Stands in for urllib.request.urlopen, e.g. in tests;
             None uses urllib.
+        sleep: Stands in for time.sleep between retries, e.g. in tests;
+            None uses time.sleep.
     """
 
     api_url: str
@@ -48,6 +69,7 @@ class Client:
     mr_iid: int
     token: str = dataclasses.field(repr=False)
     urlopen: Callable[..., Any] | None = None
+    sleep: Callable[[float], None] | None = None
 
     def call(
         self, method: str, path: str, body: dict[str, Any] | None = None
@@ -62,9 +84,29 @@ class Client:
         Returns:
             The decoded JSON response and the X-Next-Page header.
 
+        A 429, and for GET and PUT also a 502, 503 or 504, is retried up
+        to 5 tries, waiting the Retry-After seconds (at most 60), else 1,
+        2, 4, 8 s.  A POST is not retried on 5xx: it may have posted.
+
         Raises:
             GitLabError: The API answered with an error status.
         """
+        for attempt in range(_TRIES):
+            try:
+                return self._call_once(method, path, body)
+            except GitLabError as e:
+                wait = e.retry_after or 2.0**attempt
+                retryable = e.status == _RATE_LIMITED or (
+                    e.status in _UNAVAILABLE and method in _IDEMPOTENT
+                )
+                if not retryable or attempt == _TRIES - 1 or wait > _MAX_WAIT:
+                    raise
+                (self.sleep or time.sleep)(wait)
+        raise AssertionError("unreachable")
+
+    def _call_once(
+        self, method: str, path: str, body: dict[str, Any] | None
+    ) -> tuple[Any, str]:
         request = urllib.request.Request(
             self.api_url.rstrip("/") + path,
             data=None if body is None else json.dumps(body).encode(),
@@ -81,7 +123,9 @@ class Client:
                 return data, response.headers.get("X-Next-Page") or ""
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")[:200]
-            raise GitLabError(method, path, e.code, detail) from e
+            error = GitLabError(method, path, e.code, detail)
+            error.retry_after = _seconds((e.headers or {}).get("Retry-After"))
+            raise error from e
 
     def mr_path(self, suffix: str = "") -> str:
         """Returns the API path of the merge request plus suffix."""
@@ -97,6 +141,7 @@ class Result:
     kept: int
     resolved: int
     unplaced: int
+    capped: int = 0
 
 
 def publish(
@@ -104,6 +149,7 @@ def publish(
     findings: Sequence[types.Finding],
     root: pathlib.Path,
     model: str | None,
+    max_comments: int = 20,
 ) -> Result:
     """Syncs the MR's bot discussions and summary note with findings.
 
@@ -112,9 +158,13 @@ def publish(
         findings: The run's findings, with paths relative to root.
         root: Directory the finding paths are relative to.
         model: The LLM that judged the soft rules; None if none did.
+        max_comments: Cap on the bot's open line comments for the current
+            findings, kept open ones included; the rest go to the summary.
+            Soft (LLM) findings take the slots before mechanical ones.
 
     Returns:
-        Counts of what was posted, kept, resolved and left unplaced.
+        Counts of what was posted, kept, resolved, left unplaced and
+        held back by the cap.
 
     Raises:
         GitLabError: An API call other than placing a comment failed.
@@ -127,10 +177,23 @@ def publish(
     }
     bot = client.call("GET", "/user")[0]["id"]
     threads, summary_note = _bot_notes(client, bot)
-    posted, unplaced = 0, []
-    payloads = render_gitlab.discussions(findings, root)
+    posted, unplaced, capped = 0, [], []
+    # Soft findings first, so a cap never crowds them out with pylint's.
+    payloads = sorted(
+        render_gitlab.discussions(findings, root),
+        key=lambda item: item["finding"].kind != "soft",
+    )
+    kept = sum(item["fingerprint"] in threads for item in payloads)
+    kept_open = sum(
+        not threads[item["fingerprint"]][1]
+        for item in payloads
+        if item["fingerprint"] in threads
+    )
     for item in payloads:
         if item["fingerprint"] in threads:
+            continue
+        if kept_open + posted >= max_comments:
+            capped.append(item["finding"])
             continue
         body = {
             "body": item["body"],
@@ -150,14 +213,15 @@ def publish(
             path = f"/discussions/{discussion_id}?resolved=true"
             client.call("PUT", client.mr_path(path))
             resolved += 1
-    text = render_gitlab.summary(findings, unplaced, model, shas["head_sha"])
+    text = render_gitlab.summary(
+        findings, unplaced, model, shas["head_sha"], capped=capped
+    )
     if summary_note is None:
         client.call("POST", client.mr_path("/notes"), {"body": text})
     else:
         path = f"/notes/{summary_note}"
         client.call("PUT", client.mr_path(path), {"body": text})
-    kept = len(payloads) - posted - len(unplaced)
-    return Result(posted, kept, resolved, len(unplaced))
+    return Result(posted, kept, resolved, len(unplaced), len(capped))
 
 
 def _bot_notes(

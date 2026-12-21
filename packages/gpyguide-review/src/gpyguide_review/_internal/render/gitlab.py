@@ -104,6 +104,8 @@ def summary(
     unplaced: Sequence[types.Finding],
     model: str | None,
     head_sha: str,
+    *,
+    capped: Sequence[types.Finding] = (),
 ) -> str:
     """Formats the one summary note of an MR.
 
@@ -112,6 +114,7 @@ def summary(
         unplaced: Findings GitLab would not place on a diff line.
         model: The LLM that judged the soft rules; None if none did.
         head_sha: The commit the review ran on.
+        capped: Findings not posted as line comments because of the cap.
 
     Returns:
         The note body, starting with the summary marker.
@@ -133,6 +136,12 @@ def summary(
         out += [
             f"- `{f.path}:{f.line}` **[{f.rule_id}]** {f.message}"
             for f in unplaced
+        ]
+    if capped:
+        out += ["", "Not posted (comment cap reached):", ""]
+        out += [
+            f"- `{f.path}:{f.line}` **[{f.rule_id}]** {f.message}"
+            for f in capped
         ]
     out += ["", f"Model: `{model}`" if model else "Model: none (pylint only)"]
     return "\n".join(out)

@@ -62,3 +62,4 @@ class Finding:
     suggestion: str = ""
     confidence: float = 1.0
     url: str = ""
+    kind: str = "mechanical"  # of the rule: mechanical (pylint) or soft (LLM)
