@@ -69,6 +69,7 @@ rules off in `.gpyguide/config.toml`:
 disable = ["PYG-3.18-function-length"]
 min_confidence = 0.7   # LLM findings below this are dropped
 max_findings = 20      # cap on LLM findings per run
+max_comments = 20      # cap on the bot's line comments per MR (--post)
 ```
 
 The mechanical rules use Google's pylintrc settings, except the line length:
