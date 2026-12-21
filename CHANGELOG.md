@@ -9,6 +9,13 @@ a released entry.
 
 <!-- towncrier release notes start -->
 
+## [0.3.0] - 2026-12-21
+
+### Changed
+
+- gpyguide-review takes the line length from the project (pylint `max-line-length`, then ruff or black `line-length`) instead of always 80. (#22)
+
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
