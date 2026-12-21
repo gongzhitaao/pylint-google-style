@@ -9,6 +9,13 @@ a released entry.
 
 <!-- towncrier release notes start -->
 
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- Plugin checkers for the rest of the Google Python Style Guide: docstrings, naming, type annotations, comments, strings, resources and more (`C9004`-`C9050`; see the README checks table). (#7)
+
+
 ## [0.1.2] - 2026-08-03
 
 ### Fixed
