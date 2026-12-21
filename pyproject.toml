@@ -41,7 +41,7 @@ requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-testpaths = ["src", "packages/gpyguide-review/src"]
+testpaths = ["src", "packages/gpyguide-review/src", "scripts"]
 python_files = "*_test.py"
 python_classes = "*Test"
 
@@ -52,6 +52,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest-cov>=7.1.0",
     "gpyguide-review",
+    "towncrier>=26.9.0",
 ]
 
 [tool.uv.workspace]
@@ -59,6 +60,43 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 gpyguide-review = { workspace = true }
+
+[tool.towncrier]
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## [{version}] - {project_date}"
+issue_format = "#{issue}"
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"
+showcontent = true
 
 [tool.ruff]
 line-length = 80

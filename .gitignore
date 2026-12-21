@@ -3,6 +3,7 @@
 !.github/
 !.pre-commit-config.yaml
 !.pylintrc
+!changelog.d/.gitkeep
 
 __pycache__/
 *.pyc

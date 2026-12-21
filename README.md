@@ -173,6 +173,43 @@ The repo is a uv workspace.  `packages/gpyguide-review` holds an agent code
 reviewer for the style guide; see its
 [README](packages/gpyguide-review/README.md).
 
+### Changelog
+
+[`CHANGELOG.md`](CHANGELOG.md) is assembled by
+[towncrier](https://towncrier.readthedocs.io/); never edit it by hand.  A PR
+that changes the published package (non-test code under
+`src/pylint_google_style/`, or the runtime requirements in `[project]`) adds
+one fragment per change to `changelog.d/`, named `<PR>.<type>.md`:
+
+```bash
+uv run towncrier create 12.fixed.md --content "Describe the change for users."
+```
+
+The types follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
+`added`, `changed`, `deprecated`, `removed`, `fixed`, `security`.  Without a
+PR number yet, use `+<anything>.<type>.md`.  The `Changelog` check fails a PR
+that changes the package without a fragment; label it `no-changelog` to skip
+the check.
+
+### Releasing
+
+While `changelog.d/` holds fragments, the `Release PR` workflow keeps one open
+PR, `Release X.Y.Z`, from the bot branch `release/next`.  On every push to
+`main` it rebuilds that branch from `main`: it bumps the version (minor for
+`added`, `changed` or `removed`; patch otherwise), runs `towncrier build`
+(which writes the `CHANGELOG.md` section and deletes the fragments), and
+dispatches CI on the branch so the PR gets its required checks.  The PR body
+shows the new changelog section.  With no fragments left, it closes the PR.
+Do not push to `release/next`; it is overwritten.
+
+To release, merge the release PR.  The `Publish to PyPI` workflow sees the
+version change on `main`, creates tag `vX.Y.Z` and the GitHub Release from the
+`CHANGELOG.md` section, and uploads to PyPI.  Publishing a GitHub Release by
+hand still uploads that tag to PyPI.
+
+The workflow needs the repository setting "Allow GitHub Actions to create and
+approve pull requests" (Settings, Actions, General, Workflow permissions).
+
 ## License
 
 [MIT](LICENSE) © Zhitao Gong
