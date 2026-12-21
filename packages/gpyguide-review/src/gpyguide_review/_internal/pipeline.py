@@ -9,7 +9,11 @@ import pathlib
 from collections.abc import Sequence
 
 from gpyguide_review import types
-from gpyguide_review._internal import diff, judge, mechanical, rules, select
+from gpyguide_review._internal import diff
+from gpyguide_review._internal import judge
+from gpyguide_review._internal import mechanical
+from gpyguide_review._internal import rules
+from gpyguide_review._internal import select
 
 
 @dataclasses.dataclass(frozen=True)

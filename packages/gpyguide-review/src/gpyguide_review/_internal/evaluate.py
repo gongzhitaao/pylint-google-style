@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import itertools
 import pathlib
 import sys
 import tempfile
 import time
 from collections.abc import Sequence
+from typing import Any
 
 from gpyguide_review import types
-from gpyguide_review._internal import diff, judge, pipeline
+from gpyguide_review._internal import diff
+from gpyguide_review._internal import judge
+from gpyguide_review._internal import pipeline
 
 
 @dataclasses.dataclass(frozen=True)
@@ -32,14 +36,14 @@ def cases(rules: Sequence[types.Rule]) -> list[Case]:
     Returns:
         Two cases per rule.
     """
-    return [
-        Case(r.id, bad, (r.bad if bad else r.good) + "\n")
+    pairs = (
+        (Case(r.id, True, r.bad + "\n"), Case(r.id, False, r.good + "\n"))
         for r in rules
-        for bad in (True, False)
-    ]
+    )
+    return list(itertools.chain.from_iterable(pairs))
 
 
-def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict:
+def run(opts: pipeline.Options, rule_ids: Sequence[str] = ()) -> dict[str, Any]:
     """Reviews every case and scores each rule.
 
     Args:
@@ -85,7 +89,7 @@ def _score(
     all_cases: Sequence[Case],
     files: Sequence[diff.FileDiff],
     flagged: set[tuple[str, str]],
-) -> dict:
+) -> dict[str, Any]:
     """Counts hits of rule_id: on its own Bad case (tp), elsewhere (fp).
 
     fp_cases names each false positive's case as <rule id>:bad|good.
@@ -111,7 +115,7 @@ def _score(
     }
 
 
-def render(record: dict) -> str:
+def render(record: dict[str, Any]) -> str:
     """Formats an eval record as a table.
 
     Args:

@@ -6,7 +6,8 @@ import re
 
 import gpyguide_review
 from gpyguide_review import conftest
-from gpyguide_review._internal import evaluate, pipeline
+from gpyguide_review._internal import evaluate
+from gpyguide_review._internal import pipeline
 
 
 def _opts(llm):

@@ -7,7 +7,8 @@ import sys
 import litellm
 import pytest
 
-from gpyguide_review import cli, conftest
+from gpyguide_review import cli
+from gpyguide_review import conftest
 
 
 @pytest.fixture(autouse=True)

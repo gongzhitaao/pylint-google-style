@@ -6,6 +6,7 @@ import pathlib
 import re
 import textwrap
 from collections.abc import Sequence
+from typing import Any
 
 import yaml
 
@@ -120,7 +121,7 @@ def _parse(text: str, file: pathlib.Path) -> types.Rule:
     )
 
 
-def _split_front_matter(text: str) -> tuple[dict, str]:
+def _split_front_matter(text: str) -> tuple[dict[str, Any], str]:
     if not text.startswith("---\n") or text.count("---\n") < 2:  # noqa: PLR2004
         raise ValueError("no YAML front matter between '---' lines")
     _, front, body = text.split("---\n", 2)
