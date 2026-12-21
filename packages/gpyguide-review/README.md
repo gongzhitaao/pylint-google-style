@@ -109,9 +109,11 @@ The job template
 [`integrations/gitlab-ci.yml`](integrations/gitlab-ci.yml) runs on every
 merge request pipeline.  `include:` it by its raw URL or copy it, then set
 masked CI/CD variables: `GPYGUIDE_GITLAB_TOKEN`, `GPYGUIDE_MODEL` and the
-provider's credentials (e.g. `LITELLM_PROXY_API_BASE` and
-`LITELLM_PROXY_API_KEY`).  Without model credentials the job runs the
-mechanical rules only.  Its header shows how to run it only on MRs
+provider's credentials.  For a LiteLLM proxy, set `GPYGUIDE_LITELLM_API_KEY`
+and `GPYGUIDE_LITELLM_API_BASE`, so the review's key does not clash with a
+project's other LiteLLM keys; unset, the job falls back to
+`LITELLM_PROXY_API_KEY` and `LITELLM_PROXY_API_BASE`.  Without model
+credentials the job runs the mechanical rules only.  Its header shows how to run it only on MRs
 labelled `gpyguide` or only by hand (`when: manual`).
 
 gpyguide-review is not on PyPI yet, so the template installs it from this

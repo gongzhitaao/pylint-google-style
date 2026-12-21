@@ -9,8 +9,13 @@
 # Masked CI/CD variables it expects:
 #   GPYGUIDE_GITLAB_TOKEN  token of the bot that posts (scope: api)
 #   GPYGUIDE_MODEL         LiteLLM model, e.g. litellm_proxy/<model>
-#   provider credentials   e.g. LITELLM_PROXY_API_BASE and
-#                          LITELLM_PROXY_API_KEY, or ANTHROPIC_API_KEY
+#   GPYGUIDE_LITELLM_API_KEY   LiteLLM proxy key for the review alone;
+#   GPYGUIDE_LITELLM_API_BASE  the proxy URL.  Namespaced so they cannot
+#                              clash with a project's other LiteLLM keys.
+#                              Unset, the job falls back to
+#                              LITELLM_PROXY_API_KEY / LITELLM_PROXY_API_BASE
+#                              (or another provider's key, e.g.
+#                              ANTHROPIC_API_KEY).
 #
 # Run it only on MRs labelled gpyguide, or only by hand: override `rules:`
 # in your own .gitlab-ci.yml.
@@ -37,4 +42,6 @@ gpyguide-review:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
+    - export LITELLM_PROXY_API_KEY="${GPYGUIDE_LITELLM_API_KEY:-${LITELLM_PROXY_API_KEY:-}}"
+    - export LITELLM_PROXY_API_BASE="${GPYGUIDE_LITELLM_API_BASE:-${LITELLM_PROXY_API_BASE:-}}"
     - uv tool run --from "$GPYGUIDE_REVIEW_FROM" gpyguide-review --mr --post
