@@ -1,0 +1,183 @@
+"""Posts a review to a GitLab merge request, idempotently.
+
+A re-run never posts a fingerprint twice, resolves the bot's own open
+threads whose finding is gone, and updates one summary note in place.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import pathlib
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from gpyguide_review import types
+from gpyguide_review._internal.render import gitlab as render_gitlab
+
+_TIMEOUT = 30
+_BAD_REQUEST = 400
+
+
+class GitLabError(RuntimeError):
+    """A GitLab API call failed."""
+
+    def __init__(self, method: str, path: str, status: int, detail: str):
+        super().__init__(f"GitLab {method} {path}: {status} {detail}")
+        self.status = status
+
+
+@dataclasses.dataclass(frozen=True)
+class Client:
+    """The REST API of one merge request.
+
+    Attributes:
+        api_url: The API root, e.g. https://gitlab.com/api/v4.
+        project: The project id or URL-encoded path.
+        mr_iid: The merge request's iid within the project.
+        token: A token of the bot that posts; sent as PRIVATE-TOKEN.
+        urlopen: Stands in for urllib.request.urlopen, e.g. in tests;
+            None uses urllib.
+    """
+
+    api_url: str
+    project: str
+    mr_iid: int
+    token: str = dataclasses.field(repr=False)
+    urlopen: Callable[..., Any] | None = None
+
+    def call(
+        self, method: str, path: str, body: dict[str, Any] | None = None
+    ) -> tuple[Any, str]:
+        """Sends one request.
+
+        Args:
+            method: The HTTP method.
+            path: Path below the API root, with any query string.
+            body: A JSON body, or None.
+
+        Returns:
+            The decoded JSON response and the X-Next-Page header.
+
+        Raises:
+            GitLabError: The API answered with an error status.
+        """
+        request = urllib.request.Request(
+            self.api_url.rstrip("/") + path,
+            data=None if body is None else json.dumps(body).encode(),
+            method=method,
+            headers={
+                "PRIVATE-TOKEN": self.token,
+                "Content-Type": "application/json",
+            },
+        )
+        urlopen = self.urlopen or urllib.request.urlopen
+        try:
+            with urlopen(request, timeout=_TIMEOUT) as response:
+                data = json.loads(response.read() or b"null")
+                return data, response.headers.get("X-Next-Page") or ""
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:200]
+            raise GitLabError(method, path, e.code, detail) from e
+
+    def mr_path(self, suffix: str = "") -> str:
+        """Returns the API path of the merge request plus suffix."""
+        project = urllib.parse.quote(str(self.project), safe="")
+        return f"/projects/{project}/merge_requests/{self.mr_iid}{suffix}"
+
+
+@dataclasses.dataclass(frozen=True)
+class Result:
+    """What one publish run did."""
+
+    posted: int
+    kept: int
+    resolved: int
+    unplaced: int
+
+
+def publish(
+    client: Client,
+    findings: Sequence[types.Finding],
+    root: pathlib.Path,
+    model: str | None,
+) -> Result:
+    """Syncs the MR's bot discussions and summary note with findings.
+
+    Args:
+        client: The merge request to post to.
+        findings: The run's findings, with paths relative to root.
+        root: Directory the finding paths are relative to.
+        model: The LLM that judged the soft rules; None if none did.
+
+    Returns:
+        Counts of what was posted, kept, resolved and left unplaced.
+
+    Raises:
+        GitLabError: An API call other than placing a comment failed.
+    """
+    version = client.call("GET", client.mr_path("/versions"))[0][0]
+    shas = {
+        "base_sha": version["base_commit_sha"],
+        "start_sha": version["start_commit_sha"],
+        "head_sha": version["head_commit_sha"],
+    }
+    bot = client.call("GET", "/user")[0]["id"]
+    threads, summary_note = _bot_notes(client, bot)
+    posted, unplaced = 0, []
+    payloads = render_gitlab.discussions(findings, root)
+    for item in payloads:
+        if item["fingerprint"] in threads:
+            continue
+        body = {
+            "body": item["body"],
+            "position": {**item["position"], **shas},
+        }
+        try:
+            client.call("POST", client.mr_path("/discussions"), body)
+            posted += 1
+        except GitLabError as e:
+            if e.status != _BAD_REQUEST:
+                raise
+            unplaced.append(item["finding"])
+    current = {item["fingerprint"] for item in payloads}
+    resolved = 0
+    for fp, (discussion_id, is_resolved) in threads.items():
+        if fp not in current and not is_resolved:
+            path = f"/discussions/{discussion_id}?resolved=true"
+            client.call("PUT", client.mr_path(path))
+            resolved += 1
+    text = render_gitlab.summary(findings, unplaced, model, shas["head_sha"])
+    if summary_note is None:
+        client.call("POST", client.mr_path("/notes"), {"body": text})
+    else:
+        path = f"/notes/{summary_note}"
+        client.call("PUT", client.mr_path(path), {"body": text})
+    kept = len(payloads) - posted - len(unplaced)
+    return Result(posted, kept, resolved, len(unplaced))
+
+
+def _bot_notes(
+    client: Client, bot: int
+) -> tuple[dict[str, tuple[str, bool]], int | None]:
+    """Finds the bot's fingerprinted threads and its summary note.
+
+    Returns:
+        {fingerprint: (discussion id, resolved)} and the summary note id.
+    """
+    threads, summary_note, page = {}, None, "1"
+    while page:
+        path = client.mr_path(f"/discussions?per_page=100&page={page}")
+        items, page = client.call("GET", path)
+        for discussion in items:
+            note = discussion["notes"][0]
+            if note["author"]["id"] != bot:
+                continue
+            if render_gitlab.SUMMARY_MARKER in note["body"]:
+                summary_note = note["id"]
+            elif fp := render_gitlab.parse_fingerprint(note["body"]):
+                threads[fp] = (discussion["id"], bool(note.get("resolved")))
+    return threads, summary_note

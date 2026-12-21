@@ -3,12 +3,14 @@
 import json
 import subprocess
 import sys
+import urllib.request
 
 import litellm
 import pytest
 
 from gpyguide_review import cli
 from gpyguide_review import conftest
+from gpyguide_review._internal import gitlab_test
 
 
 @pytest.fixture(autouse=True)
@@ -107,3 +109,68 @@ def test_api_errors_keep_stdout_json(monkeypatch, capsys):
     assert cli.main([*argv, "--api-key", "k"]) == 0
     assert json.loads(capsys.readouterr().out)["usage"]["judge_errors"] == 2
     assert litellm.suppress_debug_info  # else its banner lands on stdout
+
+
+_MR_ENV = {
+    "CI_MERGE_REQUEST_DIFF_BASE_SHA": "main",
+    "CI_API_V4_URL": "https://gl/api/v4",
+    "CI_PROJECT_ID": "g/p",
+    "CI_MERGE_REQUEST_IID": "3",
+    "GPYGUIDE_GITLAB_TOKEN": "tok",
+}
+
+
+@pytest.fixture
+def mr_repo(repo, monkeypatch):
+    """A feature branch with two findings and the CI variables of an MR."""
+    monkeypatch.chdir(repo)
+    for name in (*_MR_ENV, "CI_MERGE_REQUEST_TARGET_BRANCH_SHA"):
+        monkeypatch.delenv(name, raising=False)
+    (repo / "a.py").write_text(
+        '"""A."""\n\nX = 1\n\n\n'
+        "def run(items: list[int] = []) -> int:\n    return len(items)\n"
+    )
+    return repo
+
+
+@pytest.mark.usefixtures("mr_repo")
+def test_mr_base_from_ci(monkeypatch, capsys):
+    assert cli.main(["--mr", "--no-llm"]) == 2
+    assert "CI_MERGE_REQUEST_DIFF_BASE_SHA" in capsys.readouterr().err
+    monkeypatch.setenv("CI_MERGE_REQUEST_TARGET_BRANCH_SHA", "main")
+    assert cli.main(["--mr", "--no-llm"]) == 0
+    assert "2 finding(s)" in capsys.readouterr().out
+    monkeypatch.setenv("CI_MERGE_REQUEST_DIFF_BASE_SHA", "nope")
+    assert cli.main(["--mr", "--no-llm"]) == 2
+    assert cli.main(["--mr", "--no-llm", "--base", "main", "--strict"]) == 1
+
+
+@pytest.mark.usefixtures("mr_repo")
+def test_format_gitlab_is_a_dry_run(monkeypatch, capsys):
+    monkeypatch.setenv("CI_MERGE_REQUEST_DIFF_BASE_SHA", "main")
+    monkeypatch.setattr(urllib.request, "urlopen", None)
+    assert cli.main(["--mr", "--no-llm", "--format", "gitlab"]) == 0
+    items = json.loads(capsys.readouterr().out)
+    assert {i["position"]["new_line"] for i in items} == {6}
+    assert all("<!-- gpyguide:fp=" in i["body"] for i in items)
+
+
+@pytest.mark.usefixtures("mr_repo")
+def test_post_needs_mr_and_token(capsys):
+    assert cli.main(["--no-llm", "--base", "main", "--post"]) == 2
+    err = capsys.readouterr().err
+    assert "--gitlab-url, --project, --mr-iid, $GPYGUIDE_GITLAB_TOKEN" in err
+
+
+@pytest.mark.usefixtures("mr_repo")
+def test_post_from_ci_env(monkeypatch, capsys):
+    for name, value in _MR_ENV.items():
+        monkeypatch.setenv(name, value)
+    fake = gitlab_test.FakeGitLab({"a.py": {6}})
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    assert cli.main(["--mr", "--no-llm", "--post"]) == 0
+    assert "posted=2" in capsys.readouterr().err
+    argv = ["--mr", "--no-llm", "--post", "--project", "other"]
+    assert cli.main(argv) == 0
+    assert "posted=0, kept=2" in capsys.readouterr().err
+    assert fake.requests[-1][1].startswith("/projects/other/")
