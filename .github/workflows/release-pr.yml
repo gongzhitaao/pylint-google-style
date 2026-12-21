@@ -1,0 +1,66 @@
+name: Release PR
+
+# Keeps one open PR "Release X.Y.Z" from the bot branch release/next while
+# changelog.d/ holds fragments; closes it when none are left.  Merging it
+# releases (see publish.yml).  A push made with GITHUB_TOKEN triggers no
+# pull_request workflow, so CI is dispatched on release/next by hand to give
+# the PR head its required checks.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true   # each run rebuilds the PR from the latest main
+
+permissions: {}
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # push release/next
+      pull-requests: write   # open, update or close the release PR
+      actions: write         # dispatch CI on release/next
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PULLS: repos/${{ github.repository }}/pulls
+    steps:
+      - uses: actions/checkout@v7
+      - id: level
+        run: echo "level=$(python3 scripts/release_level.py)" >> "$GITHUB_OUTPUT"
+      - id: pr
+        run: >-
+          echo "number=$(gh api "$PULLS?state=open&base=main&head=${{ github.repository_owner }}:release/next"
+          --jq '.[0].number // empty')" >> "$GITHUB_OUTPUT"
+      - name: Close the release PR
+        if: steps.level.outputs.level == ''
+        run: |
+          if [ -n "${{ steps.pr.outputs.number }}" ]; then
+            gh api -X PATCH "$PULLS/${{ steps.pr.outputs.number }}" -f state=closed
+          fi
+          git push origin --delete release/next 2>/dev/null || true
+      - if: steps.level.outputs.level != ''
+        uses: astral-sh/setup-uv@v10.4.2
+      - name: Update the release PR
+        if: steps.level.outputs.level != ''
+        run: |
+          uv version --bump "${{ steps.level.outputs.level }}"
+          version=$(uv version --short)
+          uv run towncrier build --yes --version "$version"
+          python3 scripts/release_notes.py --pr "$version" > "$RUNNER_TEMP/body.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C release/next
+          git add pyproject.toml uv.lock CHANGELOG.md changelog.d
+          git commit -m "Release $version"
+          git push --force origin release/next
+          if [ -n "${{ steps.pr.outputs.number }}" ]; then
+            gh api -X PATCH "$PULLS/${{ steps.pr.outputs.number }}" \
+              -f title="Release $version" -F body=@"$RUNNER_TEMP/body.md"
+          else
+            gh api "$PULLS" -f base=main -f head=release/next \
+              -f title="Release $version" -F body=@"$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run ci.yml --ref release/next
