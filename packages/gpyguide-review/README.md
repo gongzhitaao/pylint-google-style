@@ -26,7 +26,7 @@ Through a LiteLLM proxy, prefix the proxy's model name with `litellm_proxy/`:
 ```
 export LITELLM_PROXY_API_BASE=https://litellm.example.com
 export LITELLM_PROXY_API_KEY="<your-proxy-key>"
-GPYGUIDE_MODEL=litellm_proxy/vertex_ai/claude-sonnet-4-6 gpyguide-review
+GPYGUIDE_MODEL=litellm_proxy/vertex_ai/claude-opus-5-5 gpyguide-review
 ```
 
 The judge answers through a forced tool call, which every provider with tool

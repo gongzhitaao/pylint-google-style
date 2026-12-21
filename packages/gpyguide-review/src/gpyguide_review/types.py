@@ -18,7 +18,7 @@ class LLM:
 
     Attributes:
         model: A LiteLLM model string, e.g. anthropic/claude-sonnet-5-5,
-            vertex_ai/claude-sonnet-4-6 or litellm_proxy/<model>.
+            vertex_ai/claude-opus-5-5 or litellm_proxy/<model>.
         api_base: Endpoint override; None lets LiteLLM pick.
         api_key: Key override; None lets LiteLLM read the provider's
             usual environment variables.
