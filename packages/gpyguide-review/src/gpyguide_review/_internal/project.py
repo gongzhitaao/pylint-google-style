@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import configparser
 import pathlib
+import re
 import tomllib
 from typing import Any
 
@@ -48,6 +49,28 @@ def line_length(root: pathlib.Path) -> int:
         if value is not None:
             return int(value)
     return GOOGLE_LINE_LENGTH
+
+
+def min_python(root: pathlib.Path) -> str | None:
+    """The oldest Python the project supports, e.g. "3.11".
+
+    Read from requires-python in pyproject.toml, else pylint's py-version.
+
+    Args:
+        root: The project root.
+
+    Returns:
+        The version, or None if the project does not say.
+    """
+    pyproject = _toml(root / "pyproject.toml")
+    requires = pyproject.get("project", {}).get("requires-python", "")
+    if match := re.search(r">=\s*(\d+\.\d+)", str(requires)):
+        return match.group(1)
+    pylint = pyproject.get("tool", {}).get("pylint", {})
+    for section in (pylint.get("main", {}), pylint.get("MAIN", {}), pylint):
+        if version := section.get("py-version"):
+            return str(version)
+    return None
 
 
 def _toml(path: pathlib.Path) -> dict[str, Any]:

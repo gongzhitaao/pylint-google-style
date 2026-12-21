@@ -12,8 +12,10 @@ from gpyguide_review import types
 from gpyguide_review._internal import diff
 from gpyguide_review._internal import judge
 from gpyguide_review._internal import mechanical
+from gpyguide_review._internal import project
 from gpyguide_review._internal import rules
 from gpyguide_review._internal import select
+from gpyguide_review._internal import suspect
 
 
 @dataclasses.dataclass(frozen=True)
@@ -105,11 +107,51 @@ def review_files(
     lines = {f.path: f.lines for f in files}
     found = mechanical.check(root, list(lines), opts.rules)
     found = [f for f in found if f.line in lines.get(f.path, ())]
+    sources = {
+        path: (root / path).read_text(encoding="utf-8")
+        for path in {f.path for f in found}
+    }
+    found, suspects = suspect.split(found, opts.rules, sources)
     usage = collections.Counter()
+    # Suspects need the LLM's confirmation; without an LLM they are dropped.
     if opts.llm is not None:
-        soft, usage = _judge_all(opts, root, files)
+        python = project.min_python(root)
+        confirmed, usage = _confirm_all(opts, suspects, sources, python)
+        found += confirmed
+        soft, used = _judge_all(opts, root, files)
+        usage += used
         found += _filter(opts, soft, found, lines)
     return sorted(found, key=lambda f: (f.path, f.line, f.rule_id)), usage
+
+
+def _confirm_all(
+    opts: Options,
+    suspects: Sequence[types.Finding],
+    sources: dict[str, str],
+    python: str | None,
+) -> tuple[list[types.Finding], collections.Counter]:
+    """Keeps the suspect findings the LLM confirms; one call per file and rule.
+
+    Without an LLM suspects are dropped (see review_files).  A failed call
+    drops its suspects and counts in usage["judge_errors"].
+    """
+    by_id = {r.id: r for r in opts.rules}
+    groups = collections.defaultdict(list)
+    for f in suspects:
+        groups[(f.path, f.rule_id)].append(f)
+    found, usage = [], collections.Counter()
+    for (path, rule_id), group in groups.items():
+        try:
+            more, used = judge.confirm(
+                opts.llm, by_id[rule_id], sources[path], group, python
+            )
+        except judge.JudgeError as e:
+            logging.warning("LLM confirmation skipped: %s", e)
+            usage["judge_errors"] += 1
+            continue
+        found += more
+        usage += used
+    return found, usage
 
 
 def _judge_all(

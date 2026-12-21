@@ -1,5 +1,6 @@
 """Tests for the LLM judge, with a fake completion."""
 
+import json
 import types
 
 import litellm
@@ -128,3 +129,36 @@ def test_usage_tolerates_missing_fields():
     response.usage = types.SimpleNamespace(prompt_tokens=5)
     _, usage = _judge(lambda **_: response)
     assert (usage["prompt_tokens"], usage["cache_read_input_tokens"]) == (5, 0)
+
+
+def test_confirm_keeps_only_confirmed_lines():
+    calls = []
+
+    def completion(**kwargs):
+        calls.append(kwargs)
+        verdicts = [
+            {"line": 2, "violates": False, "reason": "inside an f-string"},
+            {"line": 3, "violates": True, "reason": "mixed quotes"},
+        ]
+        return conftest.response(
+            json.dumps({"verdicts": verdicts}), name="confirm_findings"
+        )
+
+    (rule,) = [
+        r
+        for r in gpyguide_review.load_rules()
+        if r.id == "PYG-3.10-quote-consistency"
+    ]
+    findings = [
+        gpyguide_review.Finding(rule.id, "a.py", line, "W1405")
+        for line in (2, 3)
+    ]
+    llm = gpyguide_review.LLM(model="m", completion=completion)
+    kept, usage = judge.confirm(llm, rule, "a\nb\nc\n", findings)
+    assert [f.line for f in kept] == [3]
+    assert usage["prompt_tokens"] == 100
+    call = calls[-1]
+    assert len(calls) == 1
+    assert call["tool_choice"]["function"]["name"] == "confirm_findings"
+    assert rule.statement in call["messages"][0]["content"][0]["text"]
+    assert "- line 2: W1405" in call["messages"][1]["content"]
