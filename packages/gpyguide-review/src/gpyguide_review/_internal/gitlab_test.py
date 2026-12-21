@@ -1,5 +1,6 @@
 """Tests for posting reviews to GitLab, against an in-memory GitLab."""
 
+import dataclasses
 import io
 import json
 import re
@@ -243,6 +244,17 @@ def test_cap_holds_back_comments_and_lists_them(client, fake, root):
     note = fake.bodies()[-1]
     assert "Not posted (comment cap reached):" in note
     assert "- `a.py:3` **[T]** late" in note
+
+
+def test_cap_posts_soft_findings_first(client, fake, root):
+    findings = [
+        _finding("R", 1),
+        dataclasses.replace(_finding("S", 2, "judged"), kind="soft"),
+    ]
+    result = gitlab.publish(client, findings, root, None, max_comments=1)
+    assert (result.posted, result.capped) == (1, 1)
+    assert fake.bodies()[0].startswith("**[S]** judged")
+    assert "- `a.py:1` **[R]** msg" in fake.bodies()[-1]
 
 
 def test_cap_counts_kept_threads(client, root):

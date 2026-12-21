@@ -160,6 +160,7 @@ def publish(
         model: The LLM that judged the soft rules; None if none did.
         max_comments: Cap on the bot's open line comments for the current
             findings, kept open ones included; the rest go to the summary.
+            Soft (LLM) findings take the slots before mechanical ones.
 
     Returns:
         Counts of what was posted, kept, resolved, left unplaced and
@@ -177,7 +178,11 @@ def publish(
     bot = client.call("GET", "/user")[0]["id"]
     threads, summary_note = _bot_notes(client, bot)
     posted, unplaced, capped = 0, [], []
-    payloads = render_gitlab.discussions(findings, root)
+    # Soft findings first, so a cap never crowds them out with pylint's.
+    payloads = sorted(
+        render_gitlab.discussions(findings, root),
+        key=lambda item: item["finding"].kind != "soft",
+    )
     kept = sum(item["fingerprint"] in threads for item in payloads)
     kept_open = sum(
         not threads[item["fingerprint"]][1]
