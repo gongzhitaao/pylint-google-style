@@ -25,7 +25,8 @@ def _no_credentials(monkeypatch):
 def test_no_key_runs_mechanical_only(repo, monkeypatch, capsys):
     monkeypatch.chdir(repo)
     (repo / "a.py").write_text(
-        '"""A."""\n\nX = 1\n\n\ndef f(x=[]):\n    pass\n'
+        '"""A."""\n\nX = 1\n\n\n'
+        "def run(items: list[int] = []) -> int:\n    return len(items)\n"
     )
     assert cli.main(["--base", "main", "--format", "json"]) == 0
     out, err = capsys.readouterr()
@@ -42,7 +43,9 @@ def test_config_and_overlay(repo, monkeypatch, capsys):
     (repo / ".gpyguide" / "config.toml").write_text(
         'disable = ["PYG-3.8.3-docstring-required"]\n'
     )
-    (repo / "a.py").write_text('"""A."""\n\nX = 1\n\n\ndef f():\n    pass\n')
+    (repo / "a.py").write_text(
+        '"""A."""\n\nX = 1\n\n\ndef run() -> None:\n    pass\n'
+    )
     assert cli.main(["--base", "main", "--strict"]) == 0
     assert "0 finding(s)" in capsys.readouterr().out
 

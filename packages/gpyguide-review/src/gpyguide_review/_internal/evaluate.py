@@ -86,18 +86,26 @@ def _score(
     files: Sequence[diff.FileDiff],
     flagged: set[tuple[str, str]],
 ) -> dict:
-    """Counts hits of rule_id: on its own Bad case (tp), elsewhere (fp)."""
-    tp = fp = fn = 0
+    """Counts hits of rule_id: on its own Bad case (tp), elsewhere (fp).
+
+    fp_cases names each false positive's case as <rule id>:bad|good.
+    """
+    tp = fn = 0
+    fp_cases = []
     for case, file in zip(all_cases, files, strict=True):
         hit = (file.path, rule_id) in flagged
         expected = case.bad and case.rule_id == rule_id
         tp += hit and expected
-        fp += hit and not expected
         fn += expected and not hit
+        if hit and not expected:
+            kind = "bad" if case.bad else "good"
+            fp_cases.append(f"{case.rule_id}:{kind}")
+    fp = len(fp_cases)
     return {
         "tp": tp,
         "fp": fp,
         "fn": fn,
+        "fp_cases": fp_cases,
         "precision": tp / (tp + fp) if tp + fp else None,
         "recall": tp / (tp + fn) if tp + fn else None,
     }
@@ -118,6 +126,7 @@ def render(record: dict) -> str:
     for rule_id, score in record["rules"].items():
         cells = [_pct(score[k]) for k in ("precision", "recall")]
         cells += [f"{score[k]:>2}" for k in ("tp", "fp", "fn")]
+        cells += score["fp_cases"]
         out.append(f"{rule_id:36} " + " ".join(cells))
     return "\n".join(out)
 

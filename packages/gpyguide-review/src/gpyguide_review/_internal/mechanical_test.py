@@ -8,8 +8,8 @@ from gpyguide_review._internal import mechanical
 
 def test_maps_messages_to_rule_ids(tmp_path):
     (tmp_path / "a.py").write_text(
-        '"""A."""\nfrom os.path import join\n\n\ndef f(x=[]):\n'
-        "    return join(x)\n"
+        '"""A."""\nfrom os.path import join\n\n\n'
+        "def build(parts: list[str] = []) -> str:\n    return join(*parts)\n"
     )
     found = mechanical.check(tmp_path, ["a.py"], gpyguide_review.load_rules())
     assert sorted((f.rule_id, f.line) for f in found) == [

@@ -115,7 +115,7 @@ def _judge_all(
 
     Skipped files are counted in usage["judge_errors"].
     """
-    system = judge.system_prompt(opts.rules)
+    cached = judge.prefix(opts.rules)
     found, usage = [], collections.Counter()
     for file in files:
         source = (root / file.path).read_text(encoding="utf-8")
@@ -124,7 +124,7 @@ def _judge_all(
         if not matched:
             continue
         try:
-            more, used = judge.judge(opts.llm, system, file, source, matched)
+            more, used = judge.judge(opts.llm, cached, file, source, matched)
         except judge.JudgeError as e:
             logging.warning("LLM review skipped: %s", e)
             usage["judge_errors"] += 1
