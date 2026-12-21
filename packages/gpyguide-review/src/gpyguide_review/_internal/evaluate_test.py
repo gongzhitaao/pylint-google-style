@@ -34,7 +34,10 @@ def test_cases_from_examples():
 def test_mechanical_rules_pass_their_own_examples():
     record = evaluate.run(_opts(None))
     assert record["model"] is None
-    assert record["cases"] == 12
+    mechanical = [
+        r for r in gpyguide_review.load_rules() if r.kind == "mechanical"
+    ]
+    assert record["cases"] == 2 * len(mechanical)
     for score in record["rules"].values():
         assert (score["precision"], score["recall"]) == (1.0, 1.0)
 
@@ -56,4 +59,8 @@ def test_scores_soft_rules(fake_llm):
     assert record["rules"]["PYG-3.18-function-length"]["precision"] == 1.0
     why = record["rules"]["PYG-3.8.3-why"]
     assert (why["tp"], why["fp"], why["fn"]) == (1, 2, 0)
+    assert why["fp_cases"] == [
+        "PYG-3.18-function-length:good",
+        "PYG-3.8.3-why:good",
+    ]
     assert "PYG-3.18-function-length" in evaluate.render(record)

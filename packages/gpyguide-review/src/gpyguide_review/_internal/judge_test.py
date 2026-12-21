@@ -17,10 +17,22 @@ def _soft():
     return [r for r in gpyguide_review.load_rules() if r.kind == "soft"]
 
 
-def test_system_prompt_lists_soft_rules_only():
-    text = judge.system_prompt(gpyguide_review.load_rules())
-    assert "## PYG-3.8.3-why" in text
-    assert "PYG-2.4-bare-except" not in text
+def test_prefix_renders_soft_rules_and_lists_mechanical_ids():
+    rules = gpyguide_review.load_rules()
+    cached = judge.prefix(rules)
+    assert "## PYG-3.8.3-why" in cached.system
+    assert "## PYG-2.4-bare-except" not in cached.system
+    assert "- PYG-2.4-bare-except: " in cached.system
+    assert "- PYG-3.8.3-args-section: " in cached.system
+    soft, checked = cached.system.split(judge.MECHANICAL)
+    assert "PYG-2.4-bare-except" not in soft
+    assert "Bad:" not in checked
+    assert cached == judge.prefix(list(reversed(rules)))
+    item = cached.tool["function"]["parameters"]["properties"]["findings"]
+    assert item["items"]["properties"]["rule_id"]["enum"] == sorted(
+        r.id for r in _soft()
+    )
+    assert "enum" not in str(judge.TOOL)
 
 
 def test_user_prompt_has_ranges_file_and_diff():
@@ -35,9 +47,12 @@ def test_user_prompt_has_ranges_file_and_diff():
     assert "<diff>" not in text
 
 
+_PREFIX = judge.Prefix("SYS", judge.TOOL)
+
+
 def _judge(completion):
     llm = gpyguide_review.LLM(model="m", completion=completion)
-    return judge.judge(llm, "SYS", _FILE, _SOURCE, _soft())
+    return judge.judge(llm, _PREFIX, _FILE, _SOURCE, _soft())
 
 
 def test_judge_calls_with_cache_and_forced_tool(fake_llm):
@@ -45,9 +60,13 @@ def test_judge_calls_with_cache_and_forced_tool(fake_llm):
         lambda _: [
             conftest.finding("PYG-3.8.3-why", 1),
             conftest.finding("PYG-2.4-bare-except", 2),
+            conftest.finding("PYG-3.8.3-args-section", 2),
+            conftest.finding("PYG-9.9-unknown", 2),
         ]
     )
-    found, usage = judge.judge(llm, "SYS", _FILE, _SOURCE, _soft())
+    rules = gpyguide_review.load_rules()
+    cached = judge.prefix(rules)
+    found, usage = judge.judge(llm, cached, _FILE, _SOURCE, rules)
     assert [(f.rule_id, f.line, f.path) for f in found] == [
         ("PYG-3.8.3-why", 1, "a.py")
     ]
@@ -56,8 +75,12 @@ def test_judge_calls_with_cache_and_forced_tool(fake_llm):
     assert call["model"] == "m"
     system = call["messages"][0]
     assert system["role"] == "system"
-    assert system["content"][0]["cache_control"] == {"type": "ephemeral"}
-    assert call["tools"][0]["function"]["parameters"] == judge.SCHEMA
+    assert system["content"][0] == {
+        "type": "text",
+        "text": cached.system,
+        "cache_control": {"type": "ephemeral"},
+    }
+    assert call["tools"] == [cached.tool]
     assert call["tool_choice"] == {
         "type": "function",
         "function": {"name": "report_findings"},

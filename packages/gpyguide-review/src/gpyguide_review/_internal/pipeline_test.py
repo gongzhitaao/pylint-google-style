@@ -11,9 +11,9 @@ _SOURCE = '''\
 """Module."""
 
 
-def proc(d, lst=[]):
-    """Loops over lst."""
-    return [x for x in lst if x == d]
+def proc(team: str, members: list[str] = []) -> list[str]:
+    """Loops over members."""
+    return [member for member in members if member == team]
 '''
 
 
@@ -86,7 +86,9 @@ def test_counts_judge_errors(tmp_path):
 
 
 def test_review_reads_git(repo, fake_llm):
-    (repo / "a.py").write_text('"""A."""\n\nX = 1\n\n\ndef f():\n    pass\n')
+    (repo / "a.py").write_text(
+        '"""A."""\n\nX = 1\n\n\ndef run() -> None:\n    pass\n'
+    )
     llm = fake_llm(lambda _: [conftest.finding("PYG-3.8.3-why", 6)])
     found = gpyguide_review.review("main", llm=llm, repo=repo)
     assert [(f.rule_id, f.line) for f in found] == [

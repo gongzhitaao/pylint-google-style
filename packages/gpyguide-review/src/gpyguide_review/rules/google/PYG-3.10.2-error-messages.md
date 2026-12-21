@@ -14,13 +14,17 @@ Question: does the message say exactly what went wrong and which value
 caused it?
 
 Bad:
-    def check_probability(p):
-        """Raises if p is not a probability."""
-        if p < 0 or p > 1:
+    """Example code for one style rule."""
+
+    def check_probability(probability: float) -> None:
+        """Raises ValueError unless probability is between 0 and 1."""
+        if not 0 <= probability <= 1:
             raise ValueError("Something went wrong")
 
 Good:
-    def check_probability(p):
-        """Raises if p is not a probability."""
-        if not 0 <= p <= 1:
-            raise ValueError(f"Not a probability: {p=}")
+    """Example code for one style rule."""
+
+    def check_probability(probability: float) -> None:
+        """Raises ValueError unless probability is between 0 and 1."""
+        if not 0 <= probability <= 1:
+            raise ValueError(f"Not a probability: {probability=}")

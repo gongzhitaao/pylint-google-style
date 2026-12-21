@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import collections
+import copy
+import dataclasses
 import hashlib
 import itertools
 import json
@@ -23,6 +25,14 @@ confidence between 0 and 1.  Answer by calling the report_findings tool,
 with an empty list when nothing is clearly wrong.
 
 Rules:
+"""
+
+MECHANICAL = """
+# Checked by linters: do not report
+
+Linters already check the rules below.  Do not report their violations,
+and never report such an issue under one of the rules above.
+
 """
 
 SCHEMA = {
@@ -58,6 +68,7 @@ SCHEMA = {
 
 # A forced tool call, not structured outputs (Anthropic output_config):
 # some backends (e.g. Vertex AI under an org policy) reject the latter.
+# prefix() restricts rule_id to the soft rule ids.
 TOOL = {
     "type": "function",
     "function": {
@@ -69,7 +80,7 @@ TOOL = {
 _TOOL_NAME = TOOL["function"]["name"]
 
 PROMPT_HASH = hashlib.sha256(
-    (INSTRUCTIONS + json.dumps(TOOL, sort_keys=True)).encode()
+    (INSTRUCTIONS + MECHANICAL + json.dumps(TOOL, sort_keys=True)).encode()
 ).hexdigest()[:12]
 
 
@@ -88,22 +99,46 @@ class JudgeError(Exception):
     """The model returned no usable answer."""
 
 
-def system_prompt(rules: Sequence[types.Rule]) -> str:
-    """Renders the instructions plus every soft rule, a stable prefix.
+@dataclasses.dataclass(frozen=True)
+class Prefix:
+    """The cached part of every call: system prompt and tool."""
+
+    system: str
+    tool: dict[str, Any]
+
+
+def prefix(rules: Sequence[types.Rule]) -> Prefix:
+    """Renders the instructions and every live rule, a stable prefix.
+
+    Soft rules are rendered in full; mechanical ones by id and statement,
+    so that the model does not file their violations under a soft rule.
 
     Args:
-        rules: All rules; only soft, non-retired ones are rendered.
+        rules: All rules; retired ones are skipped.
 
     Returns:
-        The system prompt text.
+        The system prompt and the tool, whose rule_id allows only the
+        soft rule ids.
     """
+    live = sorted(
+        (r for r in rules if r.status != "retired"), key=lambda r: r.id
+    )
+    soft = [r for r in live if r.kind == "soft"]
     blocks = [
         f"## {r.id}\nStatement: {r.statement}\nQuestion: {r.question}\n"
         f"Bad:\n{r.bad}\nGood:\n{r.good}\n"
-        for r in sorted(rules, key=lambda r: r.id)
-        if r.kind == "soft" and r.status != "retired"
+        for r in soft
     ]
-    return INSTRUCTIONS + "\n".join(blocks)
+    checked = [
+        f"- {r.id}: {r.statement}\n" for r in live if r.kind == "mechanical"
+    ]
+    tool = copy.deepcopy(TOOL)
+    item = tool["function"]["parameters"]["properties"]["findings"]["items"]
+    item["properties"]["rule_id"]["enum"] = [r.id for r in soft]
+    return Prefix(
+        INSTRUCTIONS + "\n".join(blocks) + MECHANICAL + "".join(checked),
+        tool,
+    )
 
 
 def user_prompt(
@@ -136,7 +171,7 @@ def user_prompt(
 
 def judge(
     llm: types.LLM,
-    system: str,
+    cached: Prefix,
     file: diff.FileDiff,
     source: str,
     rules: Sequence[types.Rule],
@@ -145,7 +180,7 @@ def judge(
 
     Args:
         llm: The model and its endpoint.
-        system: Output of system_prompt(), identical across calls.
+        cached: Output of prefix(), identical across calls.
         file: The changed file.
         source: Full text of the file.
         rules: The selected soft rules.
@@ -172,14 +207,14 @@ def judge(
                     "content": [
                         {
                             "type": "text",
-                            "text": system,
+                            "text": cached.system,
                             "cache_control": {"type": "ephemeral"},
                         }
                     ],
                 },
                 {"role": "user", "content": prompt},
             ],
-            tools=[TOOL],
+            tools=[cached.tool],
             tool_choice={"type": "function", "function": {"name": _TOOL_NAME}},
         )
     except tuple(lib.exceptions.LITELLM_EXCEPTION_TYPES) as e:
@@ -223,6 +258,9 @@ def parse(
 ) -> list[types.Finding]:
     """Reads the model's tool input, dropping items that cite other rules.
 
+    Mechanical and unknown rule ids are dropped too, whatever the schema
+    allowed.
+
     Args:
         answer: The report_findings tool input, decoded JSON.
         path: File path for the findings.
@@ -234,7 +272,7 @@ def parse(
     Raises:
         JudgeError: The answer does not match the schema.
     """
-    by_id = {r.id: r for r in rules}
+    by_id = {r.id: r for r in rules if r.kind == "soft"}
     try:
         items = answer["findings"]
         return [

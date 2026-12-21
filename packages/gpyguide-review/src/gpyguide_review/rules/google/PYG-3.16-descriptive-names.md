@@ -8,18 +8,29 @@ severity: nit
 status: experimental
 ---
 Statement: names are descriptive: they say what a value is or what a
-function does, not its type or how it is built, and avoid abbreviations
-that are ambiguous or unfamiliar to readers outside the project.
+function does, and avoid abbreviations that are ambiguous or unfamiliar to
+readers outside the project (short names that follow cited mathematical
+notation are fine).
 
 Question: would a reader new to this project know what the name refers to
 without reading its definition?
 
 Bad:
-    def proc(d, lst):
-        """Returns the users in lst whose team is d."""
-        return [x for x in lst if x.team == d]
+    """Example code for one style rule."""
+
+    from collections.abc import Iterable
+
+
+    def proc(tm: str, lst: Iterable[User]) -> list[User]:
+        """Returns the users in lst whose team is tm."""
+        return [usr for usr in lst if usr.team == tm]
 
 Good:
-    def members_of(team, users):
+    """Example code for one style rule."""
+
+    from collections.abc import Iterable
+
+
+    def members_of(team: str, users: Iterable[User]) -> list[User]:
         """Returns the users that belong to team."""
         return [user for user in users if user.team == team]

@@ -11,7 +11,21 @@ Statement: use import statements for packages and modules only, not for
 individual types, classes, or functions (typing modules are exempt).
 
 Bad:
+    """Example code for one style rule."""
+
     from os.path import join
 
+
+    def config_path(root: str) -> str:
+        """Returns the path of the config file under root."""
+        return join(root, "config.toml")
+
 Good:
+    """Example code for one style rule."""
+
     from os import path
+
+
+    def config_path(root: str) -> str:
+        """Returns the path of the config file under root."""
+        return path.join(root, "config.toml")
