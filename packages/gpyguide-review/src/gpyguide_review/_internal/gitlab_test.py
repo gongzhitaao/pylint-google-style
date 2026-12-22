@@ -329,3 +329,25 @@ def test_gives_up_on_a_long_retry_after(fake, root):
     with pytest.raises(gitlab.GitLabError, match="429"):
         gitlab.publish(client, [], root, None)
     assert not waits
+
+
+def test_replies_to_the_asking_discussion(client, fake, root):
+    asked = fake.note("@gpyguide review this", author=HUMAN)["id"]
+    gitlab.publish(client, [_finding("R", 1)], root, "m", reply_to=asked)
+    method, url, body = fake.requests[-1]
+    assert method == "POST"
+    assert url.endswith(f"/merge_requests/3/discussions/{asked}/notes")
+    assert not body["body"].startswith(render_gitlab.SUMMARY_MARKER)
+    assert "| [R](https://guide/#R) | 1 |" in body["body"]
+    assert body["body"].endswith("This run: 1 new, 0 still open, 0 resolved.")
+    # The reply is not mistaken for the summary note on the next run.
+    gitlab.publish(client, [], root, None)
+    summaries = [
+        b for b in fake.bodies() if b.startswith(render_gitlab.SUMMARY_MARKER)
+    ]
+    assert len(summaries) == 1
+
+
+def test_no_reply_without_reply_to(client, fake, root):
+    gitlab.publish(client, [], root, None)
+    assert not [r for r in fake.requests if "/discussions/" in r[1]]
