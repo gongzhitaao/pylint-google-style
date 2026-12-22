@@ -98,7 +98,7 @@ gpyguide-review --mr --post           # post them
 | `--project`      | `$CI_PROJECT_ID`                                                              |
 | `--mr-iid`       | `$CI_MERGE_REQUEST_IID`                                                       |
 | token            | `$GPYGUIDE_GITLAB_TOKEN` only (the bot's token, scope `api`)                  |
-| `--reply-to`     | none: with `--post`, also answer this discussion (e.g. the comment that asked for the review) with the summary |
+| `--reply-to`     | none: with `--post`, answer this discussion (e.g. the comment that asked for the review) with the summary, in place of the summary note |
 
 With `--post`, each finding becomes a discussion on its changed line,
 positioned against the MR's latest diff version.  The comment has the rule
@@ -110,8 +110,10 @@ place on a diff line is listed in the summary note instead.
 Re-runs are idempotent.  A fingerprint the bot already posted is never
 posted again, and the bot resolves its own open threads whose finding is
 gone.  One summary note per MR (counts by rule, the model, the commit) is
-updated in place.  Only notes written by the token's user count as the
-bot's.
+updated in place.  With `--reply-to` the summary goes in the reply
+instead, and the bot deletes its summary note if an earlier run left one,
+so the MR never shows the table twice.  Only notes written by the token's
+user count as the bot's.
 
 The job template
 [`integrations/gitlab-ci.yml`](integrations/gitlab-ci.yml) runs on every
