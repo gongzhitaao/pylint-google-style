@@ -1,7 +1,8 @@
 """Posts a review to a GitLab merge request, idempotently.
 
 A re-run never posts a fingerprint twice, resolves the bot's own open
-threads whose finding is gone, and updates one summary note in place.
+threads whose finding is gone, and keeps one summary: a note updated in
+place, or, for a review someone asked for, a reply to their comment.
 """
 
 from __future__ import annotations
@@ -164,7 +165,9 @@ def publish(  # noqa: PLR0913
             findings, kept open ones included; the rest go to the summary.
             Soft (LLM) findings take the slots before mechanical ones.
         reply_to: A discussion to answer with the summary, e.g. that of
-            the comment which asked for the review; None answers none.
+            the comment which asked for the review.  The reply then
+            replaces the standalone summary note, which is deleted if an
+            earlier run left one.  None keeps the summary note.
 
     Returns:
         Counts of what was posted, kept, resolved, left unplaced and
@@ -220,17 +223,21 @@ def publish(  # noqa: PLR0913
     text = render_gitlab.summary(
         findings, unplaced, model, shas["head_sha"], capped=capped
     )
-    if summary_note is None:
-        client.call("POST", client.mr_path("/notes"), {"body": text})
-    else:
-        path = f"/notes/{summary_note}"
-        client.call("PUT", client.mr_path(path), {"body": text})
     result = Result(posted, kept, resolved, len(unplaced), len(capped))
     if reply_to:
+        # The reply carries the summary; a standalone one would repeat it.
         path = f"/discussions/{reply_to}/notes"
         client.call(
             "POST", client.mr_path(path), {"body": _reply(text, result)}
         )
+        if summary_note is not None:
+            path = f"/notes/{summary_note}"
+            client.call("DELETE", client.mr_path(path))
+    elif summary_note is None:
+        client.call("POST", client.mr_path("/notes"), {"body": text})
+    else:
+        path = f"/notes/{summary_note}"
+        client.call("PUT", client.mr_path(path), {"body": text})
     return result
 
 

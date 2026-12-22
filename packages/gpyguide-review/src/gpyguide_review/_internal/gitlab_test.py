@@ -89,6 +89,13 @@ class FakeGitLab:
             )
         return _Response(self.note(body["body"]))
 
+    def _delete(self, route, *_):
+        note_id = int(route.rsplit("/", 1)[1])
+        self.discussions = [
+            d for d in self.discussions if d["notes"][0]["id"] != note_id
+        ]
+        return _Response(None)
+
     def _put(self, route, url, body):
         if "resolved=true" in url:
             (d,) = [d for d in self.discussions if route.endswith(d["id"])]
@@ -340,12 +347,26 @@ def test_replies_to_the_asking_discussion(client, fake, root):
     assert not body["body"].startswith(render_gitlab.SUMMARY_MARKER)
     assert "| [R](https://guide/#R) | 1 |" in body["body"]
     assert body["body"].endswith("This run: 1 new, 0 still open, 0 resolved.")
+    # The reply is the summary: no separate summary note.
+    assert not _summaries(fake)
     # The reply is not mistaken for the summary note on the next run.
     gitlab.publish(client, [], root, None)
-    summaries = [
+    assert len(_summaries(fake)) == 1
+
+
+def test_reply_deletes_an_earlier_summary_note(client, fake, root):
+    gitlab.publish(client, [], root, None)
+    assert len(_summaries(fake)) == 1
+    asked = fake.note("@gpyguide again", author=HUMAN)["id"]
+    gitlab.publish(client, [], root, "m", reply_to=asked)
+    assert not _summaries(fake)
+    assert any(r[0] == "DELETE" for r in fake.requests)
+
+
+def _summaries(fake):
+    return [
         b for b in fake.bodies() if b.startswith(render_gitlab.SUMMARY_MARKER)
     ]
-    assert len(summaries) == 1
 
 
 def test_no_reply_without_reply_to(client, fake, root):
