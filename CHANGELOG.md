@@ -9,6 +9,22 @@ a released entry.
 
 <!-- towncrier release notes start -->
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- `gpyguide-review --post` caps its open line comments per MR (`max_comments`, default 20; LLM findings first, the rest listed in the summary) and retries when GitLab rate-limits it.  `Finding.kind` says whether a finding is mechanical or soft. (#25)
+- `gpyguide-review --post --reply-to DISCUSSION_ID` also answers that discussion, e.g. the comment that asked for the review, with the summary table and what the run changed. (#30)
+
+### Changed
+
+- A review that replies to the asking comment (`--reply-to`) no longer also posts a standalone summary note, and deletes one an earlier run left, so the summary table appears once. (#32)
+
+### Fixed
+
+- gpyguide-review passes the project's oldest Python to pylint as `--py-version`, and reports an `inconsistent-quotes` finding inside an f-string replacement field only if the LLM confirms it. (#28)
+
+
 ## [0.3.0] - 2026-12-21
 
 ### Changed
