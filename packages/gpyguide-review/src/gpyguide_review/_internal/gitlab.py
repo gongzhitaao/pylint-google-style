@@ -144,12 +144,14 @@ class Result:
     capped: int = 0
 
 
-def publish(
+def publish(  # noqa: PLR0913
     client: Client,
     findings: Sequence[types.Finding],
     root: pathlib.Path,
     model: str | None,
+    *,
     max_comments: int = 20,
+    reply_to: str | None = None,
 ) -> Result:
     """Syncs the MR's bot discussions and summary note with findings.
 
@@ -161,6 +163,8 @@ def publish(
         max_comments: Cap on the bot's open line comments for the current
             findings, kept open ones included; the rest go to the summary.
             Soft (LLM) findings take the slots before mechanical ones.
+        reply_to: A discussion to answer with the summary, e.g. that of
+            the comment which asked for the review; None answers none.
 
     Returns:
         Counts of what was posted, kept, resolved, left unplaced and
@@ -221,7 +225,23 @@ def publish(
     else:
         path = f"/notes/{summary_note}"
         client.call("PUT", client.mr_path(path), {"body": text})
-    return Result(posted, kept, resolved, len(unplaced), len(capped))
+    result = Result(posted, kept, resolved, len(unplaced), len(capped))
+    if reply_to:
+        path = f"/discussions/{reply_to}/notes"
+        client.call(
+            "POST", client.mr_path(path), {"body": _reply(text, result)}
+        )
+    return result
+
+
+def _reply(summary: str, result: Result) -> str:
+    """The summary without its marker, and what this run changed."""
+    done = f"This run: {result.posted} new, {result.kept} still open"
+    done += f", {result.resolved} resolved"
+    if result.capped:
+        done += f", {result.capped} over the comment cap"
+    body = summary.removeprefix(render_gitlab.SUMMARY_MARKER).lstrip("\n")
+    return f"{body}\n\n{done}."
 
 
 def _bot_notes(

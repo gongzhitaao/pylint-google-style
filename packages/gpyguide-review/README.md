@@ -98,6 +98,7 @@ gpyguide-review --mr --post           # post them
 | `--project`      | `$CI_PROJECT_ID`                                                              |
 | `--mr-iid`       | `$CI_MERGE_REQUEST_IID`                                                       |
 | token            | `$GPYGUIDE_GITLAB_TOKEN` only (the bot's token, scope `api`)                  |
+| `--reply-to`     | none: with `--post`, also answer this discussion (e.g. the comment that asked for the review) with the summary |
 
 With `--post`, each finding becomes a discussion on its changed line,
 positioned against the MR's latest diff version.  The comment has the rule

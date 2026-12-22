@@ -72,6 +72,7 @@ def _run(
             root,
             model,
             max_comments=_config(args).get("max_comments", 20),
+            reply_to=args.reply_to,
         )
         print(f"gpyguide-review: GitLab {result}", file=sys.stderr)
     return 1 if args.strict and findings else 0
@@ -128,6 +129,11 @@ def _gitlab_flags(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--project", help="project id; $CI_PROJECT_ID")
     group.add_argument(
         "--mr-iid", type=int, help="MR iid; $CI_MERGE_REQUEST_IID"
+    )
+    group.add_argument(
+        "--reply-to",
+        metavar="DISCUSSION_ID",
+        help="with --post, also answer this MR discussion with the summary",
     )
 
 
