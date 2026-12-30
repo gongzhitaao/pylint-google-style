@@ -68,7 +68,7 @@ pylint --load-plugins=pylint_google_style.import_module,pylint_google_style.docs
 | Code | Symbol | Module | Guide | Flags |
 | ---- | ------ | ------ | ----- | ----- |
 | `C9001` | `import-symbol-not-module` | `import_module` | [2.2](https://google.github.io/styleguide/pyguide.html#22-imports) | A symbol was imported from a module; import the module instead. |
-| `C9002` | `relative-import` | `relative_import` | [2.2](https://google.github.io/styleguide/pyguide.html#22-imports) | A relative import was used; use an absolute import instead. |
+| `C9002` | `import-relative-name` | `relative_import` | [2.2](https://google.github.io/styleguide/pyguide.html#22-imports) | A relative import was used; use an absolute import instead. |
 | `C9003` | `import-symbol-not-package` | `import_module` | [2.2](https://google.github.io/styleguide/pyguide.html#22-imports) | A symbol was imported from a top-level package; import the package. |
 | `C9004` | `exception-name-suffix` | `exception_name` | [2.4](https://google.github.io/styleguide/pyguide.html#244-decision) | An Exception subclass is not named `...Error`. |
 | `C9005` | `nested-function-no-closure` | `nested_function` | [2.6](https://google.github.io/styleguide/pyguide.html#264-decision) | A nested function or class closes over no local value (test modules exempt). |
@@ -109,8 +109,8 @@ pylint --load-plugins=pylint_google_style.import_module,pylint_google_style.docs
 | `C9050` | `main-guard` | `main_guard` | [3.17](https://google.github.io/styleguide/pyguide.html#317-main) | `main()` called outside a `__main__` guard, or logic beyond a call inside the guard. |
 | `W9001` | `import-module-unresolvable` | `import_module` | [2.2](https://google.github.io/styleguide/pyguide.html#22-imports) | The parent module could not be resolved, so the import was not checked. |
 
-`__init__.py` files are exempt from the import checkers, since re-exporting
-symbols there is idiomatic.
+`__init__.py` files are exempt from the `import_module` checks, since
+re-exporting symbols there is idiomatic.
 
 Layout rules that `ruff format` and ruff's isort rule already enforce have no
 checker here (the gaps in the message ids are those dropped checkers): line
