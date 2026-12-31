@@ -21,7 +21,7 @@ from pylint import lint
 _PLUGINS = (
     "pylint_google_style.import_module,pylint_google_style.relative_import"
 )
-_MESSAGES = "import-symbol-not-module,relative-import"
+_MESSAGES = "import-symbol-not-module,import-relative-name"
 
 
 def _make_package(root: pathlib.Path) -> None:
